@@ -20,7 +20,10 @@ async function bootstrap(): Promise<void> {
 
   const corsOrigin = process.env.CORS_ORIGIN || 'http://localhost:5173';
   app.enableCors({
-    origin: corsOrigin.split(',').map((o) => o.trim()),
+    origin:
+      corsOrigin.trim() === '*'
+        ? true
+        : corsOrigin.split(',').map((o) => o.trim().replace(/\/+$/, '')),
     credentials: true,
   });
 

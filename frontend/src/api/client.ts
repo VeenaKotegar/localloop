@@ -18,6 +18,21 @@ import type {
 } from '../types';
 
 const TOKEN_STORAGE_KEY = 'localloop_auth_token';
+const API_BASE = (import.meta.env.VITE_API_URL ?? '').replace(/\/+$/, '');
+
+export function resolveApiUrl(path: string): string {
+  return API_BASE && path.startsWith('/api') ? `${API_BASE}${path}` : path;
+}
+
+export function resolveMediaUrl(url: string | null | undefined): string {
+  if (!url) {
+    return '/assets/products/grocery-rice.svg';
+  }
+  if (API_BASE && url.startsWith('/uploads/')) {
+    return `${API_BASE}${url}`;
+  }
+  return url;
+}
 
 export class ApiError extends Error {
   constructor(
@@ -53,7 +68,7 @@ async function requestJson<T>(
     headers.set('Authorization', `Bearer ${token}`);
   }
 
-  const res = await fetch(path, {
+  const res = await fetch(resolveApiUrl(path), {
     ...options,
     headers,
   });

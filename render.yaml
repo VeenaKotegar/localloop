@@ -1,0 +1,35 @@
+services:
+  - type: web
+    name: localloop-api
+    runtime: node
+    plan: free
+    buildCommand: npm install --include=dev && npm run build --workspace=backend
+    startCommand: npm run start:prod --workspace=backend
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: 3000
+      - key: PG_SSL
+        value: "true"
+      - key: AUTO_MIGRATE
+        value: "false"
+      - key: AUTO_SEED
+        value: "true"
+      - key: USE_EMBEDDED_PG
+        value: "false"
+      - key: SUPABASE_STORAGE_BUCKET
+        value: product-images
+      - key: DATABASE_URL
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_ANON_KEY
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+      - key: CORS_ORIGIN
+        sync: false

@@ -24,7 +24,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import { BrandFooter, BrandHeader } from '../components/BrandHeader';
-import { api, ApiError } from '../api/client';
+import { api, ApiError, resolveMediaUrl } from '../api/client';
 import type {
   AuthUser,
   FindRequest,
@@ -740,7 +740,7 @@ export function RetailerDashboard({ user, onLogout }: RetailerDashboardProps) {
                 >
                   <div className="flex gap-3.5">
                     <img
-                      src={p.imageUrl || '/assets/products/grocery-rice.svg'}
+                      src={resolveMediaUrl(p.imageUrl)}
                       alt={p.name}
                       className="w-20 h-20 rounded-lg object-cover bg-surface-container-low border border-outline-variant/40 shrink-0"
                     />

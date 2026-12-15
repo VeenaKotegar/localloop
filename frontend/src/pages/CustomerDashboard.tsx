@@ -18,7 +18,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { BrandFooter, BrandHeader } from '../components/BrandHeader';
-import { api, ApiError } from '../api/client';
+import { api, ApiError, resolveMediaUrl } from '../api/client';
 import type {
   AuthUser,
   CartSummary,
@@ -522,7 +522,7 @@ export function CustomerDashboard({
                         <div className="space-y-3">
                           <div className="relative aspect-[4/3] rounded-lg overflow-hidden bg-surface-container-low border border-outline-variant/40">
                             <img
-                              src={p.imageUrl || '/assets/products/grocery-rice.svg'}
+                              src={resolveMediaUrl(p.imageUrl)}
                               alt={p.name}
                               className="w-full h-full object-cover"
                             />
