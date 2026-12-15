@@ -1,125 +1,236 @@
-# LOCALLOOP — Neighbourhood Marketplace
+# LOCALLOOP
 
 *Your Neighbourhood, Just a Tap Away!*
 
-LOCALLOOP connects neighbourhood retail stores across **Bangalore City** and **Bengaluru Rural** with nearby shoppers using a warm **Eucalyptus & Sand** interface (`React + Vite + Tailwind`), an atomic **NestJS** REST API (`backend/`), and **PostgreSQL / Supabase** persistence (`supabase/migrations/`).
+LOCALLOOP is a full-stack neighbourhood marketplace connecting local retail shops across **Bangalore City** and **Bengaluru Rural** (`Grocery`, `Pharma`, `Hardware`, `Clothing`, `Electronics`, `Other`) with nearby customers for real-time shelf stock discovery, store pickup, local delivery, interactive payments, demand forecasting, feedback, and Loyalty Coins.
+
+Built with a **NestJS** REST API (`backend/`), a **React + TypeScript + Vite + Tailwind CSS** web frontend (`frontend/`) styled in the **Eucalyptus & Sand** nature palette, and **PostgreSQL / Supabase** (`supabase/migrations/`).
 
 ---
 
-## Key Features
+## Key Features & Functions
 
-### For Shoppers (Customer Portal)
-- **Bangalore City & Bengaluru Rural Filtering**: Filter stores, product shelves, and Nearby Stock Radar across **Bangalore City** (`Indiranagar`, `Koramangala`, `Jayanagar`, `Basavanagudi`, `Whitefield`, `Malleswaram`) and **Bengaluru Rural** (`Devanahalli`, `Hoskote`, `Doddaballapura`, `Nelamangala`), or pick a region during registration.
-- **Real-Time Shelf Stock & Nearby Stock Radar**: Distance-sorted live availability (`availableStock = stock - reserved`), out-of-stock guards, and one-click cart additions.
-- **Split-Store Cart & Multi-Mode Checkout**: Group items from multiple neighbourhood shops in one cart (`Pickup` or `Local Delivery`) while atomically generating separate per-store orders inside a PostgreSQL transaction.
-- **Interactive Payment Gateway**: Supports **Credit Card**, **Debit Card**, **UPI**, and **COD** (`Cash on Delivery`) with payment status tracking (`Paid` / `Pending` / `Refunded`) and unique transaction references. Cancelling or rejecting an order automatically refunds both payment status and any redeemed coins.
+### For Customers
+- **Bangalore City & Bengaluru Rural Filtering**: Register with your Bengaluru region (`Bangalore City` or `Bengaluru Rural`) and filter stores, Shop catalogue cards, and **Nearby Stock Radar** by region and category (`All`, `Grocery`, `Pharma`, `Hardware`, `Clothing`, `Electronics`, `Other`).
+- **Shop & Search**: Search items or stores, visit **Store of the Day**, and see live available stock badges (`N in stock`, `Low: N left`, `OUT OF STOCK`).
+- **Nearby Stock Radar**: Compare which nearby shops across Bangalore City & Bengaluru Rural carry an item, sorted by distance (`km`), available shelf stock, and selling price.
+- **Split-Store Cart & Checkout**: Add products from multiple stores in one server-persisted cart; checkout atomically splits the cart into one order per store (`Pickup` or `Delivery`) with duplicate-submit protection via `idempotencyKey`.
+- **Interactive Payment Gateway**: Choose **Credit Card**, **Debit Card**, **UPI**, or **COD** (`Cash on Delivery`) at checkout with instant gateway validation (`Paid` / `Pending` / `Refunded`) and unique transaction references (`PAY-CC-...`, `PAY-DC-...`, `PAY-UPI-...`, `COD-...`). Cancelling or rejecting an order automatically refunds payment status and any redeemed Loyalty Coins.
+- **Order Tracking & Cancel**: Track order progress (`Pending → Accepted → Ready → Completed` or `Rejected` / `Cancelled`) and cancel `Pending` orders (releasing reserved stock & coins).
+- **Find It For Me**: Broadcast enquiries for unavailable items to nearby stores, compare store quotes, and select a winning quote (`Fulfilled`).
 - **Loyalty Coins (`1 Loyalty Coin = ₹1`)**:
-  - **Progressive Earn**: Orders under `₹50` earn `0` coins; orders `₹50+` earn `FLOOR(total / 50)` coins (`₹50 = 1 Coin`).
-  - **High-Value Bonus**: Single orders of **`₹15,000+`** unlock **`+100` Bonus Loyalty Coins** (e.g., `₹15,000` earns `300 + 100 = 400` coins).
-  - **Redeem Anywhere**: Apply Loyalty Coins (`1 Coin = ₹1`) directly as an instant discount at checkout or redeem rewards in the **Loyalty Coins** tab.
-- **Find It For Me**: Broadcast open item requests to nearby stores and compare live shop quotes.
-- **Customer Feedback Form**: Submit 1–5 star ratings and suggestions visible across the community pulse.
+  - **Progressive Earn**: Orders under `₹50` earn `0` coins; completed orders of `₹50+` earn `FLOOR(total / 50)` coins (`₹50 = 1 Coin`).
+  - **High-Value Single-Order Bonus**: Single completed orders of **`₹15,000+`** unlock **`+100` Bonus Loyalty Coins** (e.g., `₹15,000` earns `300 + 100 = 400` coins).
+  - **Redeem at Checkout or Passport**: Toggle Loyalty Coins directly at checkout (`1 Coin = ₹1` instant discount) or redeem reward vouchers in the **Loyalty Coins** tab.
+- **Customer Feedback Form**: Submit 1–5 star ratings and category feedback visible across both Customer and Retailer views.
 
-### For Shop Owners (Retailer Portal)
-- **Instant Order Inbox**: Real-time Pending, Accepted, Ready, Completed, Rejected, and Cancelled order management showing payment method, payment status, transaction reference, and Loyalty Coins used.
-- **Inventory & Margin Analytics**: Create/edit products with photo upload (Supabase Storage or local upload fallback), cost price, selling price, MRP, profit-per-unit/margin calculator, low-stock threshold alerts, and fast/slow movers.
-- **Order Prediction for Next Month**: Forecasts next-month order count (with `min–max` confidence range), projected monthly revenue & profit, pickup share, top payment method, and SKU-level restock recommendations (`Restock Now`, `Monitor`, `Healthy`).
-- **Retailer Feedback Form**: Dedicated merchant feedback form alongside community customer reviews.
+### For Shop Owners (Retailers)
+- **Selling Assistant Home**: KPI cards (`Confirmed Sales`, `Active Orders`, `Low / Out Stock`, `Local Customers`), a pending-orders alert banner, and the **Live Order Inbox**.
+- **Product Management & Photo Upload**: Add, edit (including availability toggle inside the edit modal), quick-restock (`+5 Stock`), or delete products (blocked when `reserved > 0`) with Cost Price, Selling Price, MRP, pack/variant, and low-stock threshold. Uploads accept `PNG`, `JPEG`, `WEBP`, or `SVG` up to `2 MB` and save to **Supabase Storage** (`product-images` bucket) when configured, falling back to local `backend/uploads/`.
+- **Order Lifecycle & Payment Visibility**: Accept (`reserved -= qty`, `stock -= qty`, `sales_count += qty`), Reject (`reserved -= qty`, refunds paid/redeemed coins), Mark Ready, and Mark Completed (settles COD to `Paid` and awards progressive Loyalty Coins once). Each order card displays payment method, status, transaction reference, and coins used.
+- **Stock Health Analytics**: View total SKUs, in-stock SKUs, shelf sales/profit value, low-stock threshold alerts, **Fast Movers**, and **Slow Movers**.
+- **Next Month Order Prediction**: Dedicated analytics tab forecasting next-month order count (with `min–max` confidence interval), projected monthly revenue and profit, pickup share, top payment method, and SKU-level restock alerts (`Restock Now`, `Monitor`, `Healthy`).
+- **Pricing & Margin Calculator + Store Promos**: Interactive calculator for Profit/Unit (`₹`), Margin (`%`), Discount (`%`), and batch sales/profit totals, plus store offer and **Store of the Day** controls.
+- **Demand Alerts**: View customer **Find It For Me** requests and reply with quoted price, available quantity, and notes.
+- **Retailer Feedback Form**: Submit 1–5 star merchant feedback and inspect verified customer ratings in Community Pulse.
 
 ### Assistant Chatbot (`Ask LOCALLOOP`)
-- **Live-DB Neighbourhood Assistant**: Floating chat drawer across Landing, Customer, and Retailer portals powered by `POST /api/chatbot/message`. Queries live PostgreSQL stock by region (`Bangalore City` / `Bengaluru Rural`), summarizes Loyalty Coin rules & live balances, explains Payment Gateway methods, tracks customer/store orders, and surfaces Retailer Next-Month Predictions & low-stock alerts.
+- **Live-DB Neighbourhood Assistant**: Floating chat widget available across Landing, Customer, and Retailer screens (`POST /api/chatbot/message`). Supports region-scoped queries (`All`, `Bangalore City`, `Bengaluru Rural`) to look up live product availability & prices, explain Loyalty Coin rules (`₹50 = 1 Coin = ₹1`, `₹15,000+ = +100 Bonus`) and live balances, list supported payment methods, track customer/store orders, summarize community ratings, and surface **Order Prediction for Next Month** and low-stock alerts for signed-in shop owners.
+
+### Core Reliability & Security Rules
+- **Role Isolation**: JWT Bearer auth (`AuthGuard`) and `@Roles(...)` (`RolesGuard`) isolate customer vs. retailer routes (`403 Forbidden` across roles). PINs are salted and hashed with Node `scrypt` (`hashPin` / `verifyPin`).
+- **Atomic Stock & Loyalty Transactions**:
+  - `checkout` locks `products` rows (`FOR UPDATE OF p`) and invokes `reserve_product_stock(p_product_id, p_qty)`.
+  - `transitionOrderStatus` locks `orders` (`FOR UPDATE`) and invokes `deduct_reserved_stock` on `Accepted` or `release_product_stock` on `Rejected` / `Cancelled`.
+  - `redeemReward` locks `profiles` (`FOR UPDATE`) before inserting a negative `REDEEMED` entry into `loyalty_ledger`.
+  - PostgreSQL enforces `CHECK (reserved >= 0 AND reserved <= stock)`.
+- **One-Click Demo & Reset**: **Demo Customer Login** (`Karthik Subramanian`, Bangalore City), **Demo Retailer Login (Nandi Provisions)** (Indiranagar, Bangalore City), and **Reset Demo Data** (`POST /api/demo/reset` seeds `10` Bengaluru stores — `6` in Bangalore City and `4` in Bengaluru Rural — `21` products, `6` orders, `3` loyalty rewards, loyalty ledger, `1` sample enquiry, and `3` feedback reviews).
 
 ---
 
-## Tech Stack
+## Nature Design System — Eucalyptus & Sand
 
-| Layer | Stack | Location |
+Designed in Google Stitch (`projects/6047353098360636176`, design system `assets/7232453503348399679`) and defined in [frontend/tailwind.config.js](frontend/tailwind.config.js):
+
+| Token | Hex | Role |
 |---|---|---|
-| Backend API | NestJS, TypeScript, Express, `pg`, JWT (`@nestjs/jwt`) | `backend/` |
-| Frontend Web App | React 19, TypeScript, Vite, Tailwind CSS (`Eucalyptus & Sand`), Lucide Icons | `frontend/` |
-| Database | PostgreSQL 16+ / Supabase (`PL/pgSQL`, Row Level Security) | `supabase/migrations/` |
-| Testing | Jest unit tests + Supertest PostgreSQL E2E tests (`@electric-sql/pglite` or Postgres) | `backend/test/` |
+| `surface` / `background` | `#FBF9F2` | Warm Sand page canvas |
+| `surface-container-low` / `surface-container` | `#F6F4ED` / `#F0EEE7` | Oat tonal containers & disabled controls |
+| `surface-container-lowest` | `#FFFFFF` | Crisp Linen cards |
+| `primary-container` / `primary` | `#1F4E4A` / `#003734` | Deep Eucalyptus CTAs, header mark, active tabs |
+| `secondary` / `secondary-container` | `#6B9080` / `#DCE7E0` | Seafoam Sage stock badges & Store of the Day banner |
+| `tertiary-container` / `tertiary` | `#D4774B` / `#783109` | Terracotta Clay pending alerts, offers & loyalty accents |
+| `amber` / `error` | `#C98A2C` / `#BA1A1A` | Low-stock warnings & reject/error actions |
+| `outline-variant` | `#D5D0BF` | Warm Driftwood card borders |
+| `on-surface` / `on-surface-variant` | `#1B1C18` / `#404847` | Deep Pine Ink typography (`Plus Jakarta Sans` + `Inter`) |
 
 ---
 
-## Local Setup & Running
+## Project Structure
 
-### 1. Prerequisites
-- **Node.js 20+** and `npm`
-- **PostgreSQL 16+** or a **Supabase** project (or set `USE_EMBEDDED_PG=true` in `backend/.env` for zero-setup embedded PostgreSQL)
-
-### 2. Configure Environment Variables
-Copy `backend/.env.example` to `backend/.env`:
-
-```env
-PORT=3000
-NODE_ENV=development
-JWT_SECRET=replace-with-a-strong-random-secret
-
-# PostgreSQL / Supabase Session Pooler connection string
-DATABASE_URL=postgresql://postgres.[PROJECT-REF]:[PASSWORD]@aws-1-eu-west-1.pooler.supabase.com:5432/postgres
-PG_SSL=true
-AUTO_MIGRATE=false
-AUTO_SEED=true
-
-# Optional Supabase Storage credentials
-SUPABASE_URL=https://[PROJECT-REF].supabase.co
-SUPABASE_ANON_KEY=[YOUR-PUBLISHABLE-OR-ANON-KEY]
-SUPABASE_SERVICE_ROLE_KEY=[YOUR-SERVICE-ROLE-KEY]
-SUPABASE_STORAGE_BUCKET=product-images
-
-# Set to true only for standalone offline runs without external Postgres
-USE_EMBEDDED_PG=false
+```text
+├── backend/                     # NestJS REST API (TypeScript)
+│   ├── src/
+│   │   ├── auth/                # Registration (with region), scrypt PIN login, demo login, JWT & guards
+│   │   ├── cart/                # Persistent customer cart grouped by store
+│   │   ├── chatbot/             # Live-DB chatbot controller, service & DTO
+│   │   ├── common/              # Shared types & scrypt PIN hashing helpers + spec
+│   │   ├── database/            # pg Pool / embedded PGlite adapter & Bengaluru demo seed service
+│   │   ├── demo/                # Health check & demo reset endpoints
+│   │   ├── feedback/            # Bilateral Customer & Retailer 1–5 star feedback endpoints
+│   │   ├── loyalty/             # Loyalty Coins ledger & atomic reward redemption
+│   │   ├── orders/              # Atomic split checkout, Payment Gateway, Loyalty Coin calc & prediction + spec
+│   │   ├── products/            # Catalog CRUD, Nearby Stock Radar, margin calculator & upload + spec
+│   │   ├── requests/            # FIND IT FOR ME enquiries & retailer replies
+│   │   └── stores/              # Store listings by region, Store of the Day & promotions
+│   └── test/                    # PostgreSQL E2E test suite (app.e2e-spec.ts)
+├── frontend/                    # React + TypeScript + Vite + Tailwind CSS web app
+│   ├── public/assets/products/  # 13 local SVG product illustrations
+│   ├── src/
+│   │   ├── api/client.ts        # Typed REST client (supports VITE_API_URL)
+│   │   ├── components/          # BrandHeader, BrandFooter, AuthModal, ChatbotWidget, FeedbackSection
+│   │   ├── pages/               # LandingPage, CustomerDashboard, RetailerDashboard
+│   │   ├── types.ts             # Frontend domain types
+│   │   └── vite-env.d.ts        # Vite env typings
+│   ├── .env.example             # VITE_API_URL template for separate frontend hosting
+│   ├── tailwind.config.js       # Eucalyptus & Sand theme tokens
+│   └── vercel.json              # Vercel SPA rewrite configuration
+├── supabase/migrations/
+│   ├── 001_localloop_schema.sql          # Tables, FK indexes & atomic PL/pgSQL stock functions
+│   ├── 002_supabase_rls_and_storage.sql  # Row Level Security policies & product-images bucket
+│   └── 003_localloop_v2_features.sql     # Regions, payment columns, Loyalty discounts & feedback RLS
+├── render.yaml                  # Render Web Service blueprint for backend
+├── docker-compose.yml           # Optional local PostgreSQL 16 service
+├── implement (1).md             # Implementation & database reference guide
+└── project_plan.md              # Project plan, design & testing matrix
 ```
 
-For separate frontend hosting (e.g., Vercel frontend + Render backend), set `VITE_API_URL` in `frontend/.env` (or in Vercel Environment Variables) to your deployed backend URL, and set `CORS_ORIGIN` on the backend to your frontend origin.
+---
 
-### 3. Apply Database Migrations (Supabase SQL Editor)
-Apply all three migrations in order:
-1. `supabase/migrations/001_localloop_schema.sql` — Base schema, indexes, atomic stock triggers/functions
-2. `supabase/migrations/002_supabase_rls_and_storage.sql` — Row Level Security policies and Storage bucket rules
-3. `supabase/migrations/003_localloop_v2_features.sql` — Bengaluru regions (`Bangalore City` / `Bengaluru Rural`), payment fields, Loyalty Coin discount columns, and `feedback` table + RLS policies
+## How to Use (Demo Walkthrough)
 
-### 4. Install, Verify, and Start
+1. Open the Landing Page (`http://localhost:3000` or `http://localhost:5173`) and open **Ask LOCALLOOP** in the bottom-right corner to query Bangalore City / Bengaluru Rural stores, product stock, Payment options, or Loyalty Coin rules.
+2. Click **Demo Retailer Login (Nandi Provisions)** (Indiranagar, Bangalore City) or click **Register Shop**.
+3. Explore **Home**, **Next Month Prediction** (projected orders, revenue/profit, pickup ratio, SKU restock status), **Feedback**, and **Pricing & Tools**, or click **+ Add Product** in **Products**.
+4. Click **Logout**, then click **Demo Customer Login** (`Karthik Subramanian`, starts with **42 Loyalty Coins** = `₹42`).
+5. On **Shop** or **Nearby Stock Radar**, filter by **All Bengaluru Regions**, **Bangalore City**, or **Bengaluru Rural**, add items from 1 or more stores to the **Split-Store Cart**, toggle **Use Loyalty Coins (`1 Coin = ₹1`)**, select **Credit Card / Debit Card / UPI / COD**, and click **Pay / Place Order**.
+6. Log back in as Retailer → **ACCEPT ORDER** → **MARK AS READY** → **MARK COMPLETED** (orders `>= ₹50` award `FLOOR(total / 50)` coins; single orders `>= ₹15,000` add `+100` bonus coins).
+7. Log back in as Customer → check **My Orders**, **Loyalty Coins**, and submit feedback in **Feedback**.
+8. Click **Reset Demo Data** on the Landing Page anytime to restore the clean `10`-store / `21`-product Bengaluru dataset.
 
+*(Demo credentials: Customer `9876500001` / PIN `1234`, Retailer `9876500002` / PIN `1234`, Bengaluru Rural customer `9876500003` / PIN `1234`.)*
+
+---
+
+## Running Locally (New Machine or Fresh GitHub Clone)
+
+### Prerequisites
+- **Node.js 20+** and `npm`
+- One database option below (**Supabase**, **Docker PostgreSQL**, or **Embedded PostgreSQL**)
+
+### 1. Clone & Install Dependencies
 ```bash
-# Install all workspace dependencies
+git clone https://github.com/VeenaKotegar/localloop.git
+cd localloop
 npm install
+```
 
-# Run frontend & backend in development mode (Vite on :5173, NestJS on :3000)
-npm run dev
+### 2. Choose Database Mode
 
-# Or build both workspaces and serve production bundle on http://localhost:3000
+#### Option A — Supabase / External PostgreSQL
+1. Run `001_localloop_schema.sql`, `002_supabase_rls_and_storage.sql`, and `003_localloop_v2_features.sql` from `supabase/migrations/` in order in your Supabase SQL Editor.
+2. Copy `backend/.env.example` to `backend/.env` and configure:
+   - `DATABASE_URL` (use Supabase **Session pooler** URI on port `5432` for IPv4 networks, percent-encoding special password characters like `@` → `%40`)
+   - `JWT_SECRET` (strong random secret)
+   - `PG_SSL=true`, `USE_EMBEDDED_PG=false`
+   - Optional: `AUTO_MIGRATE=false` (defaults to `true`), `AUTO_SEED=true` (defaults to `true`)
+   - Optional (for Supabase Storage image uploads): `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_STORAGE_BUCKET=product-images`
+
+#### Option B — Local PostgreSQL via Docker Compose
+1. Start Postgres 16 (automatically runs `001_localloop_schema.sql`):
+   ```bash
+   docker compose up -d
+   ```
+2. In `backend/.env`, set `DATABASE_URL=postgresql://postgres:localloop_dev_password@localhost:5432/localloop`, `PG_SSL=false`, and `USE_EMBEDDED_PG=false`.
+
+#### Option C — Zero-Config Embedded PostgreSQL (Offline Preview)
+Uses embedded `@electric-sql/pglite` running `001_localloop_schema.sql` (resets on restart):
+
+```powershell
+# PowerShell
+$env:USE_EMBEDDED_PG = 'true'
 npm run build
 npm start
 ```
 
-### 5. Demo Accounts (PIN: `1234`)
-- **Demo Customer (Bangalore City)**: Phone `9876500001` / PIN `1234` (*Karthik Subramanian*, starts with **42 Loyalty Coins** = `₹42`)
-- **Second Sample Customer (Bengaluru Rural)**: Phone `9876500003` / PIN `1234` (*Meenakshi Sundaram*)
-- **Demo Retailer (`Nandi Provisions`, Indiranagar, Bangalore City)**: Phone `9876500002` / PIN `1234` (*Murugan Sundaram*)
-- Click **Reset Demo Data** on the Landing Page (or call `POST /api/demo/reset`) to restore the 10 Bengaluru stores, 21 products, 6 sample orders, and 3 sample feedback entries.
+```bash
+# Bash / macOS / Linux
+npm run build
+USE_EMBEDDED_PG=true npm start
+```
+
+### 3. Build & Start
+```bash
+# Development (NestJS API on :3000 + Vite HMR on :5173 proxying /api and /uploads)
+npm run dev
+
+# Production (NestJS serves API + built frontend/dist on :3000)
+npm run build
+npm start
+```
+
+Open **http://localhost:3000** (or **http://localhost:5173** in dev mode). Do not run from `.gitignore` — use the `npm run ...` scripts defined in [package.json](package.json).
 
 ---
 
-## Testing & Verification Commands
+## REST API Overview
+
+| Group | Endpoints | Access |
+|---|---|---|
+| Health & Demo | `GET /api/health`, `POST /api/demo/reset` | Public |
+| Auth | `POST /api/auth/register/customer`, `POST /api/auth/register/retailer`, `POST /api/auth/login`, `POST /api/auth/demo/:role`, `GET /api/auth/me` | Public / Bearer JWT |
+| Stores | `GET /api/stores` (`?category=&region=`), `GET /api/stores/summary`, `PATCH /api/stores/mine` | Public / Retailer |
+| Products & Radar | `GET /api/products` (`?search=&category=&region=&storeId=&inStockOnly=`), `GET /api/products/radar` (`?search=&category=&region=`), `GET /api/products/mine`, `POST /api/products/pricing-preview`, `POST /api/products/upload`, `POST/PATCH/DELETE /api/products` | Public / Retailer |
+| Cart | `GET /api/cart`, `POST /api/cart/items`, `PATCH/DELETE /api/cart/items/:productId`, `DELETE /api/cart` | Customer |
+| Orders & Prediction | `POST /api/orders/checkout` (`paymentMethod`, `paymentDetails`, `coinsToUse`), `GET /api/orders/customer`, `GET /api/orders/retailer`, `GET /api/orders/prediction`, `PATCH /api/orders/:id/status` | Customer / Retailer |
+| Find It For Me | `GET /api/requests`, `POST /api/requests`, `POST /api/requests/:id/replies`, `POST /api/requests/:id/select-reply/:replyId` | Customer / Retailer |
+| Loyalty Coins | `GET /api/loyalty`, `POST /api/loyalty/redeem` | Customer |
+| Feedback | `GET /api/feedback`, `POST /api/feedback` | Customer & Retailer |
+| Chatbot | `POST /api/chatbot/message` (`{ message, region? }`) | Public / Optional JWT |
+
+---
+
+## Deploying to Render + Vercel
+
+1. **Backend on Render (`render.yaml`)**:
+   - Create a Web Service from this repository (Build Command: `npm install --include=dev && npm run build --workspace=backend`, Start Command: `npm run start:prod --workspace=backend`).
+   - Set `DATABASE_URL`, `JWT_SECRET`, `PG_SSL=true`, `AUTO_MIGRATE=false`, `AUTO_SEED=true`, `USE_EMBEDDED_PG=false`, `CORS_ORIGIN=*` (temporarily until Vercel deploys), and optionally `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_STORAGE_BUCKET=product-images`.
+2. **Frontend on Vercel**:
+   - Import this repository with **Root Directory** = `frontend` and **Framework Preset** = `Vite`.
+   - Add **only** `VITE_API_URL=https://<your-render-backend-url>` (no trailing `/`).
+   - **Important**: Do **not** add backend secrets (`DATABASE_URL`, `JWT_SECRET`, `SUPABASE_SERVICE_ROLE_KEY`) or `NODE_ENV=production` to Vercel (`vite`, `typescript`, and `tailwindcss` live in `frontend/package.json` `devDependencies` and would be skipped if `NODE_ENV=production` is set during install).
+3. Update `CORS_ORIGIN` on Render to your exact Vercel URL (`https://<your-app>.vercel.app`, no trailing `/`).
+
+---
+
+## Verification & Testing
 
 ```bash
-# Strict TypeScript check across backend and frontend
+# TypeScript checks (backend + frontend)
 npm run typecheck
 
-# Backend unit tests (pricing margin, PIN hashing, Loyalty Coins & order prediction logic)
+# Backend unit tests (pricing.util.spec.ts, password.util.spec.ts, orders.logic.spec.ts)
 npm test
 
-# Full PostgreSQL / Supertest E2E suite (auth isolation, stock locks, UPI/Card/COD payments,
-# ₹50/₹15,000 Loyalty Coins & refunds, Bengaluru regions, prediction, feedback, chatbot, demo reset)
+# PostgreSQL E2E tests (runs against embedded PGlite + 001_localloop_schema.sql)
 npm run test:e2e
 
-# Production build for both NestJS API and Vite React app
+# Production builds (backend + frontend)
 npm run build
 ```
 
 ---
 
 ## Disclaimer
+
 All sample stores, products, and customer accounts seeded by the demo script are fictional data for educational and prototyping demonstrations. Checkout and payment authorization are simulated and no real financial transactions are processed.
