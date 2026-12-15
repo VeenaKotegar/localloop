@@ -1,0 +1,23 @@
+{
+  "name": "localloop-monorepo",
+  "version": "1.0.0",
+  "private": true,
+  "description": "LOCALLOOP Neighbourhood Marketplace — NestJS API + React Eucalyptus & Sand Frontend + PostgreSQL/Supabase",
+  "scripts": {
+    "dev": "concurrently -n API,WEB -c cyan,green \"npm --workspace=backend run dev\" \"npm --workspace=frontend run dev\"",
+    "dev:api": "npm --workspace=backend run dev",
+    "dev:web": "npm --workspace=frontend run dev",
+    "build": "npm --workspace=backend run build && npm --workspace=frontend run build",
+    "start": "npm --workspace=backend run start:prod",
+    "test": "npm --workspace=backend test",
+    "test:e2e": "npm --workspace=backend run test:e2e",
+    "typecheck": "npm --workspace=backend run typecheck && npm --workspace=frontend run typecheck"
+  },
+  "workspaces": [
+    "backend",
+    "frontend"
+  ],
+  "devDependencies": {
+    "concurrently": "^9.1.2"
+  }
+}

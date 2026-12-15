@@ -1,0 +1,1455 @@
+import { useCallback, useEffect, useMemo, useState, type ChangeEvent, type FormEvent } from 'react';
+import {
+  AlertTriangle,
+  BellRing,
+  Calculator,
+  CheckCircle2,
+  Edit3,
+  Flame,
+  Home,
+  IndianRupee,
+  LogOut,
+  Megaphone,
+  Package,
+  PlusCircle,
+  ReceiptText,
+  ShoppingBag,
+  Sparkles,
+  Tag,
+  Trash2,
+  TrendingUp,
+  Upload,
+  Users,
+  X,
+  XCircle,
+} from 'lucide-react';
+import { BrandFooter, BrandHeader } from '../components/BrandHeader';
+import { api, ApiError } from '../api/client';
+import type {
+  AuthUser,
+  FindRequest,
+  Order,
+  OrderStatus,
+  RetailerInventoryOverview,
+  RetailerOrdersSummary,
+  RetailerProduct,
+  StoreCategory,
+  StoreSummary,
+} from '../types';
+
+type RetailerTab = 'home' | 'products' | 'orders' | 'stock' | 'pricing' | 'demand';
+
+const CATEGORIES: readonly StoreCategory[] = [
+  'Grocery',
+  'Pharma',
+  'Hardware',
+  'Clothing',
+  'Electronics',
+  'Other',
+];
+
+const ORDER_BADGE: Record<OrderStatus, string> = {
+  Pending: 'bg-tertiary-fixed text-on-tertiary-fixed border border-tertiary-fixed-dim',
+  Accepted: 'bg-secondary-container text-on-secondary-fixed',
+  Ready: 'bg-primary-fixed text-on-primary-fixed',
+  Completed: 'bg-primary-container text-on-primary',
+  Rejected: 'bg-error-container text-on-error-container',
+  Cancelled: 'bg-surface-container-high text-on-surface-variant',
+};
+
+interface RetailerDashboardProps {
+  user: AuthUser;
+  onLogout: () => void;
+}
+
+interface ProductFormState {
+  id?: string;
+  name: string;
+  category: StoreCategory;
+  variant: string;
+  description: string;
+  costPrice: string;
+  price: string;
+  mrp: string;
+  stock: string;
+  lowStockThreshold: string;
+  available: boolean;
+  imageUrl: string;
+}
+
+const EMPTY_FORM: ProductFormState = {
+  name: '',
+  category: 'Grocery',
+  variant: '500 g',
+  description: '',
+  costPrice: '100',
+  price: '125',
+  mrp: '140',
+  stock: '15',
+  lowStockThreshold: '5',
+  available: true,
+  imageUrl: '',
+};
+
+export function RetailerDashboard({ user, onLogout }: RetailerDashboardProps) {
+  const [tab, setTab] = useState<RetailerTab>('home');
+  const [inventory, setInventory] = useState<RetailerInventoryOverview | null>(null);
+  const [ordersData, setOrdersData] = useState<RetailerOrdersSummary | null>(null);
+  const [storeInfo, setStoreInfo] = useState<StoreSummary | null>(null);
+  const [requests, setRequests] = useState<FindRequest[]>([]);
+
+  const [orderFilter, setOrderFilter] = useState<'All' | OrderStatus>('All');
+  const [productSearch, setProductSearch] = useState('');
+
+  // Quick calculator state
+  const [calcCost, setCalcCost] = useState('310');
+  const [calcPrice, setCalcPrice] = useState('380');
+  const [calcMrp, setCalcMrp] = useState('420');
+  const [calcQty, setCalcQty] = useState('10');
+
+  // Product modal form
+  const [productModalOpen, setProductModalOpen] = useState(false);
+  const [form, setForm] = useState<ProductFormState>(EMPTY_FORM);
+  const [savingProduct, setSavingProduct] = useState(false);
+  const [uploadingPhoto, setUploadingPhoto] = useState(false);
+
+  // Store editor state
+  const [offerDraft, setOfferDraft] = useState('');
+  const [storeOfDayDraft, setStoreOfDayDraft] = useState(false);
+
+  // Reply drafts keyed by requestId
+  const [replyDrafts, setReplyDrafts] = useState<
+    Record<string, { price: string; qty: string; message: string }>
+  >({});
+
+  const [toast, setToast] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
+
+  const showToast = useCallback((kind: 'ok' | 'err', text: string) => {
+    setToast({ kind, text });
+  }, []);
+
+  const refreshAll = useCallback(async () => {
+    try {
+      const [inv, ord, stores, reqs] = await Promise.all([
+        api.getMyInventory(),
+        api.getRetailerOrders(),
+        api.listStores(),
+        api.listRequests(),
+      ]);
+      setInventory(inv);
+      setOrdersData(ord);
+      setRequests(reqs);
+      const mine = stores.find((s) => s.id === user.storeId) ?? null;
+      setStoreInfo(mine);
+      if (mine) {
+        setOfferDraft(mine.offer ?? '');
+        setStoreOfDayDraft(mine.isStoreOfDay);
+      }
+    } catch (err) {
+      showToast(
+        'err',
+        err instanceof ApiError ? err.message : 'Failed to load store data',
+      );
+    }
+  }, [showToast, user.storeId]);
+
+  useEffect(() => {
+    void refreshAll();
+  }, [refreshAll]);
+
+  const calcResult = useMemo(() => {
+    const cost = Math.max(0, Number(calcCost) || 0);
+    const price = Math.max(0, Number(calcPrice) || 0);
+    const mrp = Math.max(price, Number(calcMrp) || 0);
+    const qty = Math.max(0, Math.floor(Number(calcQty) || 0));
+    const profitUnit = Math.round((price - cost) * 100) / 100;
+    const marginPct = price > 0 ? Math.round((profitUnit / price) * 1000) / 10 : 0;
+    const totalSales = Math.round(price * qty * 100) / 100;
+    const totalProfit = Math.round(profitUnit * qty * 100) / 100;
+    const discountPct = mrp > 0 ? Math.round(((mrp - price) / mrp) * 1000) / 10 : 0;
+    return { profitUnit, marginPct, totalSales, totalProfit, discountPct };
+  }, [calcCost, calcPrice, calcMrp, calcQty]);
+
+  function openNewProductModal() {
+    setForm({
+      ...EMPTY_FORM,
+      category: storeInfo?.category ?? 'Grocery',
+    });
+    setProductModalOpen(true);
+  }
+
+  function openEditProductModal(p: RetailerProduct) {
+    setForm({
+      id: p.id,
+      name: p.name,
+      category: p.category,
+      variant: p.variant,
+      description: p.description,
+      costPrice: String(p.costPrice),
+      price: String(p.price),
+      mrp: String(p.mrp),
+      stock: String(p.stock),
+      lowStockThreshold: String(p.lowStockThreshold),
+      available: p.available,
+      imageUrl: p.imageUrl ?? '',
+    });
+    setProductModalOpen(true);
+  }
+
+  async function handlePhotoUpload(e: ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploadingPhoto(true);
+    try {
+      const uploaded = await api.uploadProductImage(file);
+      setForm((prev) => ({ ...prev, imageUrl: uploaded.imageUrl }));
+      showToast('ok', `Photo uploaded (${uploaded.storage})`);
+    } catch (err) {
+      showToast(
+        'err',
+        err instanceof ApiError ? err.message : 'Image upload failed',
+      );
+    } finally {
+      setUploadingPhoto(false);
+    }
+  }
+
+  async function handleSaveProduct(e: FormEvent) {
+    e.preventDefault();
+    setSavingProduct(true);
+    try {
+      const payload = {
+        name: form.name.trim(),
+        category: form.category,
+        variant: form.variant.trim() || '1 unit',
+        description: form.description.trim(),
+        costPrice: Number(form.costPrice),
+        price: Number(form.price),
+        mrp: Number(form.mrp),
+        stock: Math.floor(Number(form.stock)),
+        lowStockThreshold: Math.floor(Number(form.lowStockThreshold) || 5),
+        available: form.available,
+        imageUrl: form.imageUrl.trim() || undefined,
+      };
+      if (form.id) {
+        await api.updateProduct(form.id, payload);
+        showToast('ok', `Updated "${payload.name}"`);
+      } else {
+        await api.createProduct(payload);
+        showToast('ok', `Added "${payload.name}" — now visible to nearby customers!`);
+      }
+      setProductModalOpen(false);
+      await refreshAll();
+    } catch (err) {
+      showToast(
+        'err',
+        err instanceof ApiError ? err.message : 'Could not save product',
+      );
+    } finally {
+      setSavingProduct(false);
+    }
+  }
+
+  async function handleQuickRestock(p: RetailerProduct, delta: number) {
+    try {
+      await api.updateProduct(p.id, { stock: Math.max(p.reserved, p.stock + delta) });
+      showToast('ok', `Updated stock for ${p.name}`);
+      await refreshAll();
+    } catch (err) {
+      showToast(
+        'err',
+        err instanceof ApiError ? err.message : 'Stock update failed',
+      );
+    }
+  }
+
+  async function handleDeleteProduct(p: RetailerProduct) {
+    try {
+      await api.deleteProduct(p.id);
+      showToast('ok', `Removed "${p.name}" from store catalog`);
+      await refreshAll();
+    } catch (err) {
+      showToast(
+        'err',
+        err instanceof ApiError ? err.message : 'Could not delete product',
+      );
+    }
+  }
+
+  async function handleOrderAction(
+    orderId: string,
+    status: 'Accepted' | 'Rejected' | 'Ready' | 'Completed',
+  ) {
+    try {
+      const updated = await api.updateOrderStatus(
+        orderId,
+        status,
+        status === 'Rejected' ? 'Currently unavailable at shop counter' : undefined,
+      );
+      showToast('ok', `Order ${updated.orderCode} marked as ${updated.status}`);
+      await refreshAll();
+    } catch (err) {
+      showToast(
+        'err',
+        err instanceof ApiError ? err.message : 'Order update failed',
+      );
+    }
+  }
+
+  async function handleUpdateStorePromo(e: FormEvent) {
+    e.preventDefault();
+    try {
+      await api.updateMyStore({
+        offer: offerDraft.trim() || null,
+        isStoreOfDay: storeOfDayDraft,
+      });
+      showToast('ok', 'Store promotion settings saved');
+      await refreshAll();
+    } catch (err) {
+      showToast(
+        'err',
+        err instanceof ApiError ? err.message : 'Failed to update store',
+      );
+    }
+  }
+
+  async function handleSendReply(requestId: string) {
+    const draft = replyDrafts[requestId];
+    if (!draft || !draft.price) {
+      showToast('err', 'Please enter a quoted price');
+      return;
+    }
+    try {
+      const updated = await api.replyToRequest(requestId, {
+        quotedPrice: Number(draft.price),
+        availableQty: Math.max(1, Math.floor(Number(draft.qty) || 1)),
+        message: draft.message?.trim() || 'In stock now at our shop counter!',
+      });
+      setRequests(updated);
+      showToast('ok', 'Sent price quote to customer');
+    } catch (err) {
+      showToast(
+        'err',
+        err instanceof ApiError ? err.message : 'Failed to send reply',
+      );
+    }
+  }
+
+  const pendingOrders = useMemo(
+    () => (ordersData?.orders ?? []).filter((o) => o.status === 'Pending'),
+    [ordersData],
+  );
+
+  const filteredOrders = useMemo(() => {
+    const list = ordersData?.orders ?? [];
+    if (orderFilter === 'All') return list;
+    return list.filter((o) => o.status === orderFilter);
+  }, [ordersData, orderFilter]);
+
+  const filteredProducts = useMemo(() => {
+    const list = inventory?.products ?? [];
+    if (!productSearch.trim()) return list;
+    const q = productSearch.trim().toLowerCase();
+    return list.filter(
+      (p) =>
+        p.name.toLowerCase().includes(q) ||
+        p.category.toLowerCase().includes(q) ||
+        p.variant.toLowerCase().includes(q),
+    );
+  }, [inventory, productSearch]);
+
+  const alertProducts = useMemo(
+    () =>
+      (inventory?.products ?? []).filter((p) => p.isLowStock || p.isOutOfStock),
+    [inventory],
+  );
+
+  const openRequestsCount = useMemo(
+    () => requests.filter((r) => r.status === 'Open').length,
+    [requests],
+  );
+
+  return (
+    <div className="min-h-screen flex flex-col bg-surface text-on-surface">
+      <BrandHeader
+        onLogoClick={() => setTab('home')}
+        leftBadge={
+          <>
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-secondary-container text-on-secondary-fixed text-xs font-semibold">
+              <span className="w-2 h-2 rounded-full bg-primary-container" />
+              Retailer Mode • {storeInfo?.name ?? user.storeName ?? 'My Shop'}
+            </span>
+            {storeInfo?.offer && (
+              <span className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-tertiary-fixed text-on-tertiary-fixed text-xs font-semibold">
+                <Tag className="w-3.5 h-3.5" />
+                {storeInfo.offer}
+              </span>
+            )}
+          </>
+        }
+        rightSlot={
+          <button
+            type="button"
+            onClick={onLogout}
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-surface-container hover:bg-surface-container-high text-on-surface font-medium text-sm transition-colors"
+          >
+            <LogOut className="w-4 h-4" />
+            <span>Logout</span>
+          </button>
+        }
+        subNav={
+          <nav className="bg-surface-container-low border-t border-outline-variant/40">
+            <div className="max-w-7xl mx-auto px-4 sm:px-6 py-2.5 flex items-center gap-2 overflow-x-auto no-scrollbar">
+              {(
+                [
+                  ['home', 'Home', Home],
+                  ['products', `Products (${inventory?.totalSkus ?? 0})`, Package],
+                  [
+                    'orders',
+                    `Orders (${ordersData?.pendingCount ?? 0})`,
+                    ReceiptText,
+                  ],
+                  ['stock', 'Stock Health', TrendingUp],
+                  ['pricing', 'Pricing & Tools', Calculator],
+                  ['demand', `Demand (${openRequestsCount})`, Megaphone],
+                ] as const
+              ).map(([id, label, Icon]) => (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => setTab(id)}
+                  className={`inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs sm:text-sm whitespace-nowrap transition-colors ${
+                    tab === id
+                      ? 'bg-primary-container text-on-primary font-semibold'
+                      : 'text-on-surface-variant hover:bg-surface-container hover:text-primary font-medium'
+                  }`}
+                >
+                  <Icon className="w-4 h-4" />
+                  <span>{label}</span>
+                </button>
+              ))}
+            </div>
+          </nav>
+        }
+      />
+
+      <main className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-6">
+        {toast && (
+          <div
+            className={`px-4 py-3 rounded-xl text-sm font-medium flex items-center justify-between gap-4 border ${
+              toast.kind === 'ok'
+                ? 'bg-secondary-container text-on-secondary-fixed border-secondary-fixed-dim'
+                : 'bg-error-container text-on-error-container border-error/30'
+            }`}
+          >
+            <span>{toast.text}</span>
+            <button
+              type="button"
+              onClick={() => setToast(null)}
+              className="text-xs font-bold underline"
+            >
+              Dismiss
+            </button>
+          </div>
+        )}
+
+        {/* Prominent New Pending Orders Alert Banner */}
+        {(ordersData?.pendingCount ?? 0) > 0 && (
+          <div className="rounded-xl bg-tertiary-container text-on-tertiary px-5 py-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-sm">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-full bg-on-tertiary/15 flex items-center justify-center shrink-0">
+                <BellRing className="w-5 h-5" />
+              </div>
+              <div>
+                <p className="font-headline font-bold text-base sm:text-lg">
+                  {ordersData!.pendingCount} New Pending Order
+                  {ordersData!.pendingCount > 1 ? 's' : ''} waiting for response
+                </p>
+                <p className="text-xs sm:text-sm text-on-tertiary/90">
+                  Customers nearby are waiting for your confirmation.
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setTab('orders')}
+              className="px-5 py-2.5 rounded-xl bg-surface-container-lowest text-tertiary font-bold text-sm hover:bg-tertiary-fixed transition-colors shrink-0"
+            >
+              View Orders →
+            </button>
+          </div>
+        )}
+
+        {/* TAB 1: HOME */}
+        {tab === 'home' && (
+          <>
+            {/* Top Row: 4 KPI Cards + Add Product CTA */}
+            <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+              <div className="bg-surface-container-lowest border border-outline-variant rounded-xl p-5 flex flex-col justify-between">
+                <div className="flex items-center justify-between text-on-surface-variant mb-2">
+                  <span className="text-sm font-medium">Confirmed Sales</span>
+                  <IndianRupee className="w-5 h-5 text-primary-container" />
+                </div>
+                <div>
+                  <p className="font-headline text-2xl font-bold text-on-surface tabular-nums">
+                    ₹{ordersData?.todayRevenue ?? 0}
+                  </p>
+                  <p className="text-xs text-secondary-deep font-medium mt-1">
+                    Accepted &amp; completed orders
+                  </p>
+                </div>
+              </div>
+
+              <div className="bg-surface-container-lowest border border-outline-variant rounded-xl p-5 flex flex-col justify-between">
+                <div className="flex items-center justify-between text-on-surface-variant mb-2">
+                  <span className="text-sm font-medium">Active Orders</span>
+                  <ShoppingBag className="w-5 h-5 text-tertiary-container" />
+                </div>
+                <div>
+                  <p className="font-headline text-2xl font-bold text-on-surface tabular-nums">
+                    {ordersData?.activeCount ?? 0}
+                  </p>
+                  <p className="text-xs text-tertiary font-semibold mt-1 tabular-nums">
+                    {ordersData?.pendingCount ?? 0} waiting for action
+                  </p>
+                </div>
+              </div>
+
+              <div className="bg-surface-container-lowest border border-outline-variant rounded-xl p-5 flex flex-col justify-between">
+                <div className="flex items-center justify-between text-on-surface-variant mb-2">
+                  <span className="text-sm font-medium">Low / Out Stock</span>
+                  <AlertTriangle className="w-5 h-5 text-error" />
+                </div>
+                <div>
+                  <p className="font-headline text-2xl font-bold text-on-surface tabular-nums">
+                    {(inventory?.lowStockCount ?? 0) + (inventory?.outOfStockCount ?? 0)}
+                  </p>
+                  <p className="text-xs text-error font-medium mt-1">
+                    Restock needed soon
+                  </p>
+                </div>
+              </div>
+
+              <div className="bg-surface-container-lowest border border-outline-variant rounded-xl p-5 flex flex-col justify-between">
+                <div className="flex items-center justify-between text-on-surface-variant mb-2">
+                  <span className="text-sm font-medium">Local Customers</span>
+                  <Users className="w-5 h-5 text-secondary-deep" />
+                </div>
+                <div>
+                  <p className="font-headline text-2xl font-bold text-on-surface tabular-nums">
+                    {ordersData?.repeatCustomersCount ?? 0}
+                  </p>
+                  <p className="text-xs text-on-surface-variant mt-1">
+                    Unique buyers served
+                  </p>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={openNewProductModal}
+                className="bg-primary-container hover:bg-primary text-on-primary rounded-xl p-5 flex flex-col items-center justify-center gap-2 text-center font-headline font-bold text-base shadow-sm transition-colors"
+              >
+                <PlusCircle className="w-7 h-7" />
+                <span>+ ADD NEW PRODUCT</span>
+              </button>
+            </section>
+
+            {/* Two-Column Main Area */}
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+              {/* Live Order Inbox */}
+              <section className="lg:col-span-7 space-y-4">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <h1 className="font-headline text-xl font-bold text-on-surface">
+                      Live Order Inbox
+                    </h1>
+                    <p className="text-sm text-on-surface-variant">
+                      Tap Accept to start packing or Reject if items are out of stock.
+                    </p>
+                  </div>
+                  <span className="px-3 py-1 rounded-full bg-tertiary-fixed text-on-tertiary-fixed text-xs font-bold tabular-nums">
+                    {pendingOrders.length} Pending
+                  </span>
+                </div>
+
+                {(ordersData?.orders ?? []).filter(
+                  (o) => o.status === 'Pending' || o.status === 'Accepted' || o.status === 'Ready',
+                ).length === 0 ? (
+                  <div className="bg-surface-container-lowest border border-outline-variant rounded-xl p-8 text-center text-sm text-on-surface-variant">
+                    No active orders right now. New customer orders appear here immediately.
+                  </div>
+                ) : (
+                  (ordersData?.orders ?? [])
+                    .filter(
+                      (o) =>
+                        o.status === 'Pending' ||
+                        o.status === 'Accepted' ||
+                        o.status === 'Ready',
+                    )
+                    .map((order) => (
+                      <OrderInboxCard
+                        key={order.id}
+                        order={order}
+                        onAction={handleOrderAction}
+                      />
+                    ))
+                )}
+              </section>
+
+              {/* Right Panel: Low-Stock & Margin Quick Calculator */}
+              <aside className="lg:col-span-5 bg-surface-container-lowest border border-outline-variant rounded-xl p-5 space-y-5 shadow-sm">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-9 h-9 rounded-lg bg-secondary-container text-primary-container flex items-center justify-center">
+                    <Calculator className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <h2 className="font-headline font-bold text-base text-on-surface">
+                      Low-Stock &amp; Margin Quick Calculator
+                    </h2>
+                    <p className="text-xs text-on-surface-variant">
+                      Check your profit per item before setting prices.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="rounded-xl bg-surface-container-low p-4 space-y-3 border border-outline-variant/50">
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-[11px] font-semibold text-on-surface-variant mb-1">
+                        Cost Price (₹)
+                      </label>
+                      <input
+                        type="number"
+                        value={calcCost}
+                        onChange={(e) => setCalcCost(e.target.value)}
+                        className="w-full px-3 py-2 rounded-lg border border-outline-variant bg-surface-container-lowest text-sm font-semibold tabular-nums"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-semibold text-on-surface-variant mb-1">
+                        Selling Price (₹)
+                      </label>
+                      <input
+                        type="number"
+                        value={calcPrice}
+                        onChange={(e) => setCalcPrice(e.target.value)}
+                        className="w-full px-3 py-2 rounded-lg border border-outline-variant bg-surface-container-lowest text-sm font-semibold tabular-nums"
+                      />
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="bg-surface-container-lowest rounded-lg p-3 border border-outline-variant/60">
+                      <span className="text-[11px] text-on-surface-variant">Profit / Unit</span>
+                      <p className="font-headline text-xl font-extrabold text-primary tabular-nums">
+                        ₹{calcResult.profitUnit}
+                      </p>
+                    </div>
+                    <div className="bg-surface-container-lowest rounded-lg p-3 border border-outline-variant/60">
+                      <span className="text-[11px] text-on-surface-variant">Margin %</span>
+                      <p className="font-headline text-xl font-extrabold text-primary tabular-nums">
+                        {calcResult.marginPct}%
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="space-y-2.5">
+                  <div className="flex items-center justify-between">
+                    <h3 className="font-headline font-bold text-sm text-on-surface">
+                      Low-Stock Threshold Alerts
+                    </h3>
+                    <span className="text-xs font-bold text-error tabular-nums">
+                      {alertProducts.length} items
+                    </span>
+                  </div>
+                  {alertProducts.length === 0 ? (
+                    <p className="text-xs text-secondary-deep bg-secondary-container/50 p-3 rounded-lg">
+                      All shelf items are comfortably stocked above threshold!
+                    </p>
+                  ) : (
+                    alertProducts.slice(0, 4).map((p) => (
+                      <div
+                        key={p.id}
+                        className="p-3 rounded-lg bg-tertiary-fixed/40 border border-tertiary-fixed-dim/60 flex items-center justify-between gap-2"
+                      >
+                        <div className="min-w-0">
+                          <p className="font-semibold text-xs text-on-surface truncate">
+                            {p.name} ({p.variant})
+                          </p>
+                          <p className="text-[11px] text-on-surface-variant tabular-nums">
+                            Min. threshold: {p.lowStockThreshold} • Reserved: {p.reserved}
+                          </p>
+                        </div>
+                        <div className="flex items-center gap-2 shrink-0">
+                          <span className="px-2.5 py-1 rounded-full bg-error text-on-error text-[11px] font-bold tabular-nums">
+                            {p.availableStock} left
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => handleQuickRestock(p, 5)}
+                            className="px-2 py-1 rounded bg-primary-container text-on-primary text-[11px] font-bold"
+                          >
+                            +5
+                          </button>
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </aside>
+            </div>
+          </>
+        )}
+
+        {/* TAB 2: PRODUCTS */}
+        {tab === 'products' && (
+          <section className="space-y-5">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h1 className="font-headline text-2xl font-bold text-on-surface">
+                  Store Product Catalog
+                </h1>
+                <p className="text-sm text-on-surface-variant">
+                  Add, edit, upload product photos, and manage shelf availability.
+                </p>
+              </div>
+              <div className="flex items-center gap-3">
+                <input
+                  value={productSearch}
+                  onChange={(e) => setProductSearch(e.target.value)}
+                  placeholder="Filter products..."
+                  className="px-3.5 py-2.5 rounded-xl border border-outline-variant bg-surface-container-lowest text-sm"
+                />
+                <button
+                  type="button"
+                  onClick={openNewProductModal}
+                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-primary-container hover:bg-primary text-on-primary font-headline font-bold text-sm shrink-0"
+                >
+                  <PlusCircle className="w-4 h-4" />
+                  <span>+ ADD NEW PRODUCT</span>
+                </button>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+              {filteredProducts.map((p) => (
+                <article
+                  key={p.id}
+                  className="bg-surface-container-lowest border border-outline-variant rounded-xl p-4 flex flex-col justify-between gap-4"
+                >
+                  <div className="flex gap-3.5">
+                    <img
+                      src={p.imageUrl || '/assets/products/grocery-rice.svg'}
+                      alt={p.name}
+                      className="w-20 h-20 rounded-lg object-cover bg-surface-container-low border border-outline-variant/40 shrink-0"
+                    />
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-start justify-between gap-2">
+                        <h3 className="font-headline font-bold text-base text-on-surface truncate">
+                          {p.name}
+                        </h3>
+                        <span
+                          className={`px-2 py-0.5 rounded-full text-[11px] font-bold shrink-0 ${
+                            p.isOutOfStock
+                              ? 'bg-error-container text-on-error-container'
+                              : p.isLowStock
+                              ? 'bg-amber-soft text-tertiary'
+                              : 'bg-secondary-container text-on-secondary-fixed'
+                          }`}
+                        >
+                          {p.availableStock} avail
+                        </span>
+                      </div>
+                      <p className="text-xs text-on-surface-variant">
+                        {p.variant} • {p.category}
+                      </p>
+                      <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs tabular-nums">
+                        <span className="font-bold text-primary">Sell: ₹{p.price}</span>
+                        <span className="text-on-surface-variant">Cost: ₹{p.costPrice}</span>
+                        <span className="text-secondary-deep font-semibold">
+                          Margin: {p.pricing.marginPercent}%
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-on-surface-variant mt-1 tabular-nums">
+                        Stock: {p.stock} • Reserved: {p.reserved} • Sold: {p.salesCount}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-2 pt-2 border-t border-surface-variant">
+                    <button
+                      type="button"
+                      onClick={() => handleQuickRestock(p, 5)}
+                      className="px-3 py-1.5 rounded-lg bg-secondary-container text-on-secondary-fixed text-xs font-bold"
+                    >
+                      +5 Stock
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => openEditProductModal(p)}
+                      className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg border border-outline-variant hover:bg-surface-container text-xs font-semibold"
+                    >
+                      <Edit3 className="w-3.5 h-3.5" />
+                      Edit
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteProduct(p)}
+                      className="p-1.5 rounded-lg text-error hover:bg-error-container"
+                      aria-label={`Delete ${p.name}`}
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
+                </article>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {/* TAB 3: ORDERS */}
+        {tab === 'orders' && (
+          <section className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h1 className="font-headline text-2xl font-bold text-on-surface">
+                Store Order Management
+              </h1>
+              <div className="flex flex-wrap gap-2">
+                {(['All', 'Pending', 'Accepted', 'Ready', 'Completed', 'Rejected'] as const).map(
+                  (st) => (
+                    <button
+                      key={st}
+                      type="button"
+                      onClick={() => setOrderFilter(st)}
+                      className={`px-3.5 py-1.5 rounded-full text-xs font-semibold transition-colors ${
+                        orderFilter === st
+                          ? 'bg-primary-container text-on-primary'
+                          : 'bg-surface-container-lowest border border-outline-variant text-on-surface-variant'
+                      }`}
+                    >
+                      {st}
+                    </button>
+                  ),
+                )}
+              </div>
+            </div>
+
+            {filteredOrders.length === 0 ? (
+              <div className="bg-surface-container-lowest border border-outline-variant rounded-xl p-10 text-center text-sm text-on-surface-variant">
+                No orders matching status &quot;{orderFilter}&quot;.
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                {filteredOrders.map((order) => (
+                  <OrderInboxCard
+                    key={order.id}
+                    order={order}
+                    onAction={handleOrderAction}
+                  />
+                ))}
+              </div>
+            )}
+          </section>
+        )}
+
+        {/* TAB 4: STOCK HEALTH */}
+        {tab === 'stock' && inventory && (
+          <section className="space-y-6">
+            <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
+              <div className="bg-surface-container-lowest border border-outline-variant rounded-xl p-5">
+                <p className="text-xs text-on-surface-variant">Total SKUs</p>
+                <p className="font-headline text-2xl font-bold mt-1 tabular-nums">
+                  {inventory.totalSkus}
+                </p>
+              </div>
+              <div className="bg-surface-container-lowest border border-outline-variant rounded-xl p-5">
+                <p className="text-xs text-on-surface-variant">Healthy In-Stock</p>
+                <p className="font-headline text-2xl font-bold text-secondary-deep mt-1 tabular-nums">
+                  {inventory.inStockSkus}
+                </p>
+              </div>
+              <div className="bg-surface-container-lowest border border-outline-variant rounded-xl p-5">
+                <p className="text-xs text-on-surface-variant">Total Shelf Sales Value</p>
+                <p className="font-headline text-2xl font-bold text-primary mt-1 tabular-nums">
+                  ₹{inventory.totalInventorySalesValue}
+                </p>
+              </div>
+              <div className="bg-surface-container-lowest border border-outline-variant rounded-xl p-5">
+                <p className="text-xs text-on-surface-variant">Estimated Stock Profit</p>
+                <p className="font-headline text-2xl font-bold text-tertiary mt-1 tabular-nums">
+                  ₹{inventory.totalInventoryProfitValue}
+                </p>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <div className="bg-surface-container-lowest border border-outline-variant rounded-xl p-5 space-y-3">
+                <h2 className="font-headline text-lg font-bold text-on-surface">
+                  Fast Movers (Top Selling)
+                </h2>
+                <ul className="space-y-2.5">
+                  {inventory.fastMovers.map((p) => (
+                    <li
+                      key={p.id}
+                      className="p-3 rounded-lg bg-secondary-container/40 flex items-center justify-between text-sm"
+                    >
+                      <div>
+                        <p className="font-semibold text-on-surface">{p.name}</p>
+                        <p className="text-xs text-on-surface-variant tabular-nums">
+                          {p.availableStock} left • ₹{p.price}
+                        </p>
+                      </div>
+                      <span className="px-2.5 py-1 rounded-full bg-primary-container text-on-primary text-xs font-bold tabular-nums">
+                        {p.salesCount} sold
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+
+              <div className="bg-surface-container-lowest border border-outline-variant rounded-xl p-5 space-y-3">
+                <h2 className="font-headline text-lg font-bold text-on-surface">
+                  Slow Movers (Promote or Discount)
+                </h2>
+                <ul className="space-y-2.5">
+                  {inventory.slowMovers.map((p) => (
+                    <li
+                      key={p.id}
+                      className="p-3 rounded-lg bg-surface-container-low flex items-center justify-between text-sm"
+                    >
+                      <div>
+                        <p className="font-semibold text-on-surface">{p.name}</p>
+                        <p className="text-xs text-on-surface-variant tabular-nums">
+                          {p.availableStock} left • Margin {p.pricing.marginPercent}%
+                        </p>
+                      </div>
+                      <span className="px-2.5 py-1 rounded-full bg-tertiary-fixed text-on-tertiary-fixed text-xs font-bold tabular-nums">
+                        {p.salesCount} sold
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </div>
+          </section>
+        )}
+
+        {/* TAB 5: PRICING & TOOLS */}
+        {tab === 'pricing' && (
+          <section className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
+            <div className="bg-surface-container-lowest border border-outline-variant rounded-xl p-6 space-y-4">
+              <h2 className="font-headline text-xl font-bold text-on-surface">
+                Profit &amp; Margin Pricing Calculator
+              </h2>
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-semibold text-on-surface-variant mb-1">
+                    Buying / Cost Price (₹)
+                  </label>
+                  <input
+                    type="number"
+                    value={calcCost}
+                    onChange={(e) => setCalcCost(e.target.value)}
+                    className="w-full px-3.5 py-2.5 rounded-lg border border-outline-variant text-sm tabular-nums"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-on-surface-variant mb-1">
+                    Selling Price (₹)
+                  </label>
+                  <input
+                    type="number"
+                    value={calcPrice}
+                    onChange={(e) => setCalcPrice(e.target.value)}
+                    className="w-full px-3.5 py-2.5 rounded-lg border border-outline-variant text-sm tabular-nums"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-on-surface-variant mb-1">
+                    Printed MRP (₹)
+                  </label>
+                  <input
+                    type="number"
+                    value={calcMrp}
+                    onChange={(e) => setCalcMrp(e.target.value)}
+                    className="w-full px-3.5 py-2.5 rounded-lg border border-outline-variant text-sm tabular-nums"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-on-surface-variant mb-1">
+                    Batch Quantity
+                  </label>
+                  <input
+                    type="number"
+                    value={calcQty}
+                    onChange={(e) => setCalcQty(e.target.value)}
+                    className="w-full px-3.5 py-2.5 rounded-lg border border-outline-variant text-sm tabular-nums"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2">
+                <div className="p-3 rounded-lg bg-surface-container-low">
+                  <p className="text-[11px] text-on-surface-variant">Profit / Unit</p>
+                  <p className="font-headline font-bold text-lg text-primary tabular-nums">
+                    ₹{calcResult.profitUnit}
+                  </p>
+                </div>
+                <div className="p-3 rounded-lg bg-surface-container-low">
+                  <p className="text-[11px] text-on-surface-variant">Margin %</p>
+                  <p className="font-headline font-bold text-lg text-secondary-deep tabular-nums">
+                    {calcResult.marginPct}%
+                  </p>
+                </div>
+                <div className="p-3 rounded-lg bg-surface-container-low">
+                  <p className="text-[11px] text-on-surface-variant">Total Sales</p>
+                  <p className="font-headline font-bold text-lg text-on-surface tabular-nums">
+                    ₹{calcResult.totalSales}
+                  </p>
+                </div>
+                <div className="p-3 rounded-lg bg-tertiary-fixed/60">
+                  <p className="text-[11px] text-tertiary">Total Profit</p>
+                  <p className="font-headline font-bold text-lg text-tertiary tabular-nums">
+                    ₹{calcResult.totalProfit}
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <form
+              onSubmit={handleUpdateStorePromo}
+              className="bg-surface-container-lowest border border-outline-variant rounded-xl p-6 space-y-4"
+            >
+              <div className="flex items-center gap-2">
+                <Flame className="w-5 h-5 text-tertiary-container" />
+                <h2 className="font-headline text-xl font-bold text-on-surface">
+                  Shop Promotions &amp; Store of the Day
+                </h2>
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-on-surface-variant mb-1">
+                  Active Store Offer Banner
+                </label>
+                <input
+                  value={offerDraft}
+                  onChange={(e) => setOfferDraft(e.target.value)}
+                  placeholder="e.g. 10% off Staples Today"
+                  className="w-full px-3.5 py-2.5 rounded-lg border border-outline-variant text-sm"
+                />
+              </div>
+              <label className="flex items-center gap-2.5 text-sm font-medium text-on-surface cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={storeOfDayDraft}
+                  onChange={(e) => setStoreOfDayDraft(e.target.checked)}
+                  className="rounded border-outline-variant text-primary-container focus:ring-primary-container"
+                />
+                <span>Feature my shop as Store of the Day</span>
+              </label>
+              <button
+                type="submit"
+                className="px-5 py-2.5 rounded-xl bg-primary-container hover:bg-primary text-on-primary font-headline font-bold text-sm"
+              >
+                Save Shop Promotion
+              </button>
+            </form>
+          </section>
+        )}
+
+        {/* TAB 6: DEMAND REQUESTS (FIND IT FOR ME) */}
+        {tab === 'demand' && (
+          <section className="space-y-4">
+            <div>
+              <h1 className="font-headline text-2xl font-bold text-on-surface">
+                Customer &quot;Find It For Me&quot; Demand Alerts
+              </h1>
+              <p className="text-sm text-on-surface-variant">
+                Reply with your price and available quantity when a nearby customer is searching
+                for an item.
+              </p>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {requests.map((req) => {
+                const draft = replyDrafts[req.id] ?? {
+                  price: '',
+                  qty: '1',
+                  message: '',
+                };
+                return (
+                  <div
+                    key={req.id}
+                    className="bg-surface-container-lowest border border-outline-variant rounded-xl p-5 space-y-3"
+                  >
+                    <div className="flex items-start justify-between">
+                      <div>
+                        <h3 className="font-headline font-bold text-base text-on-surface">
+                          {req.itemName}
+                        </h3>
+                        <p className="text-xs text-on-surface-variant">
+                          Requested by {req.customerName} • {req.category} • {req.locality}
+                        </p>
+                      </div>
+                      <span className="px-2.5 py-1 rounded-full bg-tertiary-fixed text-on-tertiary-fixed text-xs font-bold">
+                        {req.status}
+                      </span>
+                    </div>
+                    {req.notes && (
+                      <p className="text-xs text-on-surface-variant italic">
+                        &quot;{req.notes}&quot;
+                      </p>
+                    )}
+                    <div className="grid grid-cols-2 gap-2">
+                      <input
+                        type="number"
+                        placeholder="Your Price ₹"
+                        value={draft.price}
+                        onChange={(e) =>
+                          setReplyDrafts((prev) => ({
+                            ...prev,
+                            [req.id]: { ...draft, price: e.target.value },
+                          }))
+                        }
+                        className="px-3 py-2 rounded-lg border border-outline-variant text-xs tabular-nums"
+                      />
+                      <input
+                        type="number"
+                        placeholder="Available Qty"
+                        value={draft.qty}
+                        onChange={(e) =>
+                          setReplyDrafts((prev) => ({
+                            ...prev,
+                            [req.id]: { ...draft, qty: e.target.value },
+                          }))
+                        }
+                        className="px-3 py-2 rounded-lg border border-outline-variant text-xs tabular-nums"
+                      />
+                    </div>
+                    <input
+                      placeholder="Short note (e.g. Fresh batch ready for pickup)"
+                      value={draft.message}
+                      onChange={(e) =>
+                        setReplyDrafts((prev) => ({
+                          ...prev,
+                          [req.id]: { ...draft, message: e.target.value },
+                        }))
+                      }
+                      className="w-full px-3 py-2 rounded-lg border border-outline-variant text-xs"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => handleSendReply(req.id)}
+                      className="w-full py-2 rounded-lg bg-primary-container hover:bg-primary text-on-primary text-xs font-bold"
+                    >
+                      Send Quote Reply
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+        )}
+      </main>
+
+      {/* ADD / EDIT PRODUCT MODAL */}
+      {productModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-on-surface/40 backdrop-blur-sm p-4 overflow-y-auto">
+          <div className="w-full max-w-lg bg-surface-container-lowest border border-outline-variant rounded-xl shadow-xl overflow-hidden my-8">
+            <div className="flex items-center justify-between px-6 py-4 border-b border-surface-variant bg-surface-container-low">
+              <h2 className="font-headline text-lg font-bold text-on-surface">
+                {form.id ? 'Edit Product' : 'Add New Product'}
+              </h2>
+              <button
+                type="button"
+                onClick={() => setProductModalOpen(false)}
+                className="p-1.5 rounded-lg hover:bg-surface-container"
+                aria-label="Close modal"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveProduct} className="p-6 space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-on-surface-variant mb-1">
+                    Product Name
+                  </label>
+                  <input
+                    required
+                    value={form.name}
+                    onChange={(e) => setForm({ ...form, name: e.target.value })}
+                    placeholder="e.g. Cold-Pressed Coconut Oil"
+                    className="w-full px-3.5 py-2.5 rounded-lg border border-outline-variant text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-on-surface-variant mb-1">
+                    Category
+                  </label>
+                  <select
+                    value={form.category}
+                    onChange={(e) =>
+                      setForm({ ...form, category: e.target.value as StoreCategory })
+                    }
+                    className="w-full px-3.5 py-2.5 rounded-lg border border-outline-variant text-sm bg-surface-container-lowest"
+                  >
+                    {CATEGORIES.map((c) => (
+                      <option key={c} value={c}>
+                        {c}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-on-surface-variant mb-1">
+                    Pack / Variant
+                  </label>
+                  <input
+                    required
+                    value={form.variant}
+                    onChange={(e) => setForm({ ...form, variant: e.target.value })}
+                    placeholder="500 ml"
+                    className="w-full px-3 py-2 rounded-lg border border-outline-variant text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-on-surface-variant mb-1">
+                    Cost (₹)
+                  </label>
+                  <input
+                    required
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    value={form.costPrice}
+                    onChange={(e) => setForm({ ...form, costPrice: e.target.value })}
+                    className="w-full px-3 py-2 rounded-lg border border-outline-variant text-sm tabular-nums"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-on-surface-variant mb-1">
+                    Selling (₹)
+                  </label>
+                  <input
+                    required
+                    type="number"
+                    min="1"
+                    step="0.01"
+                    value={form.price}
+                    onChange={(e) => setForm({ ...form, price: e.target.value })}
+                    className="w-full px-3 py-2 rounded-lg border border-outline-variant text-sm tabular-nums"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-on-surface-variant mb-1">
+                    MRP (₹)
+                  </label>
+                  <input
+                    required
+                    type="number"
+                    min="1"
+                    step="0.01"
+                    value={form.mrp}
+                    onChange={(e) => setForm({ ...form, mrp: e.target.value })}
+                    className="w-full px-3 py-2 rounded-lg border border-outline-variant text-sm tabular-nums"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-on-surface-variant mb-1">
+                    Shelf Stock Quantity
+                  </label>
+                  <input
+                    required
+                    type="number"
+                    min="0"
+                    value={form.stock}
+                    onChange={(e) => setForm({ ...form, stock: e.target.value })}
+                    className="w-full px-3.5 py-2.5 rounded-lg border border-outline-variant text-sm tabular-nums"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-on-surface-variant mb-1">
+                    Low-Stock Alert Threshold
+                  </label>
+                  <input
+                    required
+                    type="number"
+                    min="0"
+                    value={form.lowStockThreshold}
+                    onChange={(e) =>
+                      setForm({ ...form, lowStockThreshold: e.target.value })
+                    }
+                    className="w-full px-3.5 py-2.5 rounded-lg border border-outline-variant text-sm tabular-nums"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-on-surface-variant mb-1">
+                  Description
+                </label>
+                <textarea
+                  rows={2}
+                  value={form.description}
+                  onChange={(e) => setForm({ ...form, description: e.target.value })}
+                  placeholder="Short shopper-friendly note..."
+                  className="w-full px-3.5 py-2 rounded-lg border border-outline-variant text-sm"
+                />
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-3 p-3 rounded-lg bg-surface-container-low border border-outline-variant/60">
+                <label className="inline-flex items-center gap-2 text-xs font-semibold text-primary cursor-pointer">
+                  <Upload className="w-4 h-4" />
+                  <span>{uploadingPhoto ? 'Uploading...' : 'Upload Product Photo'}</span>
+                  <input
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp,image/svg+xml"
+                    onChange={handlePhotoUpload}
+                    className="hidden"
+                  />
+                </label>
+                {form.imageUrl && (
+                  <span className="text-[11px] text-secondary-deep font-medium truncate max-w-[200px]">
+                    Photo ready
+                  </span>
+                )}
+              </div>
+
+              <label className="flex items-center gap-2 text-sm font-medium cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={form.available}
+                  onChange={(e) => setForm({ ...form, available: e.target.checked })}
+                  className="rounded border-outline-variant text-primary-container"
+                />
+                <span>Available for customers to order</span>
+              </label>
+
+              <button
+                type="submit"
+                disabled={savingProduct}
+                className="w-full py-3 rounded-xl bg-primary-container hover:bg-primary text-on-primary font-headline font-bold text-sm disabled:opacity-60"
+              >
+                {savingProduct ? 'Saving...' : 'SAVE PRODUCT'}
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
+
+      <BrandFooter />
+    </div>
+  );
+}
+
+function OrderInboxCard({
+  order,
+  onAction,
+}: {
+  order: Order;
+  onAction: (
+    orderId: string,
+    status: 'Accepted' | 'Rejected' | 'Ready' | 'Completed',
+  ) => Promise<void>;
+}) {
+  return (
+    <article className="bg-surface-container-lowest border border-outline-variant rounded-xl p-5 space-y-4 shadow-sm">
+      <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-surface-variant">
+        <div className="flex items-center gap-3">
+          <div className="w-10 h-10 rounded-full bg-secondary-container text-on-secondary-fixed flex items-center justify-center font-headline font-bold">
+            {order.customerName.charAt(0).toUpperCase()}
+          </div>
+          <div>
+            <h2 className="font-headline font-bold text-base text-on-surface">
+              {order.customerName}
+            </h2>
+            <p className="text-xs text-on-surface-variant tabular-nums">
+              Order #{order.orderCode} • {order.mode} ({order.address})
+            </p>
+          </div>
+        </div>
+        <span className={`px-3 py-1 rounded-full text-xs font-bold ${ORDER_BADGE[order.status]}`}>
+          {order.status}
+        </span>
+      </div>
+
+      <ul className="space-y-1.5 text-sm">
+        {order.items.map((item) => (
+          <li key={item.id} className="flex justify-between items-center">
+            <span className="text-on-surface">
+              <strong className="font-semibold">{item.qty}x</strong> {item.productName} (
+              {item.variant})
+            </span>
+            <span className="font-medium tabular-nums">₹{item.lineTotal}</span>
+          </li>
+        ))}
+      </ul>
+
+      <div className="flex items-center justify-between pt-3 border-t border-surface-variant">
+        <span className="text-sm font-medium text-on-surface-variant">Order Total</span>
+        <span className="font-headline text-xl font-bold text-primary tabular-nums">
+          ₹{order.total}
+        </span>
+      </div>
+
+      {order.status === 'Pending' && (
+        <div className="grid grid-cols-2 gap-3">
+          <button
+            type="button"
+            onClick={() => onAction(order.id, 'Accepted')}
+            className="py-3 px-4 rounded-xl bg-primary-container hover:bg-primary text-on-primary font-headline font-bold text-sm flex items-center justify-center gap-2 transition-colors"
+          >
+            <CheckCircle2 className="w-4 h-4" />
+            <span>ACCEPT ORDER</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => onAction(order.id, 'Rejected')}
+            className="py-3 px-4 rounded-xl border-2 border-error text-error hover:bg-error-container font-headline font-bold text-sm flex items-center justify-center gap-2 transition-colors"
+          >
+            <XCircle className="w-4 h-4" />
+            <span>REJECT</span>
+          </button>
+        </div>
+      )}
+
+      {order.status === 'Accepted' && (
+        <div className="grid grid-cols-2 gap-3">
+          <button
+            type="button"
+            onClick={() => onAction(order.id, 'Ready')}
+            className="py-2.5 px-4 rounded-xl bg-primary-container hover:bg-primary text-on-primary font-headline font-bold text-sm"
+          >
+            MARK AS READY
+          </button>
+          <button
+            type="button"
+            onClick={() => onAction(order.id, 'Completed')}
+            className="py-2.5 px-4 rounded-xl bg-secondary-container hover:bg-secondary-fixed text-on-secondary-fixed font-headline font-bold text-sm flex items-center justify-center gap-1.5"
+          >
+            <Sparkles className="w-4 h-4" />
+            <span>MARK COMPLETED</span>
+          </button>
+        </div>
+      )}
+
+      {order.status === 'Ready' && (
+        <button
+          type="button"
+          onClick={() => onAction(order.id, 'Completed')}
+          className="w-full py-2.5 px-4 rounded-xl bg-primary-container hover:bg-primary text-on-primary font-headline font-bold text-sm flex items-center justify-center gap-2"
+        >
+          <Sparkles className="w-4 h-4" />
+          <span>MARK COMPLETED (AWARD LOYALTY)</span>
+        </button>
+      )}
+    </article>
+  );
+}

@@ -1,0 +1,16 @@
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: localloop_dev_password
+      POSTGRES_DB: localloop
+    ports:
+      - "5432:5432"
+    volumes:
+      - localloop_pgdata:/var/lib/postgresql/data
+      - ./supabase/migrations/001_localloop_schema.sql:/docker-entrypoint-initdb.d/001_localloop_schema.sql:ro
+
+volumes:
+  localloop_pgdata:

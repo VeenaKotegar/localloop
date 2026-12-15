@@ -1,0 +1,1 @@
+{"root":["./src/app.tsx","./src/main.tsx","./src/types.ts","./src/api/client.ts","./src/components/authmodal.tsx","./src/components/brandheader.tsx","./src/pages/customerdashboard.tsx","./src/pages/landingpage.tsx","./src/pages/retailerdashboard.tsx"],"version":"5.9.3"}

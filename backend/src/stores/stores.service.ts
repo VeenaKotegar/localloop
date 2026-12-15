@@ -1,0 +1,162 @@
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { DatabaseService } from '../database/database.service';
+import { UpdateStoreDto } from './stores.dto';
+import type { StoreCategory } from '../common/types';
+
+export interface StoreSummaryView {
+  id: string;
+  name: string;
+  category: StoreCategory;
+  locality: string;
+  pincode: string;
+  distanceKm: number;
+  phone: string | null;
+  offer: string | null;
+  isStoreOfDay: boolean;
+  productCount: number;
+  inStockCount: number;
+}
+
+export interface MarketplaceSummary {
+  liveShopsCount: number;
+  availableItemsCount: number;
+  featuredLocality: string;
+  storeOfTheDay: StoreSummaryView | null;
+}
+
+interface StoreRow extends Record<string, unknown> {
+  id: string;
+  name: string;
+  category: StoreCategory;
+  locality: string;
+  pincode: string;
+  distance_km: string | number;
+  phone: string | null;
+  offer: string | null;
+  is_store_of_day: boolean;
+  product_count: string | number;
+  in_stock_count: string | number;
+}
+
+@Injectable()
+export class StoresService {
+  constructor(private readonly db: DatabaseService) {}
+
+  private mapStore(row: StoreRow): StoreSummaryView {
+    return {
+      id: row.id,
+      name: row.name,
+      category: row.category,
+      locality: row.locality,
+      pincode: row.pincode,
+      distanceKm: Number(row.distance_km),
+      phone: row.phone,
+      offer: row.offer,
+      isStoreOfDay: Boolean(row.is_store_of_day),
+      productCount: Number(row.product_count ?? 0),
+      inStockCount: Number(row.in_stock_count ?? 0),
+    };
+  }
+
+  async listStores(category?: string): Promise<StoreSummaryView[]> {
+    const params: unknown[] = [];
+    let whereClause = '';
+    if (category && category !== 'All') {
+      params.push(category);
+      whereClause = 'WHERE s.category = $1';
+    }
+
+    const res = await this.db.query<StoreRow>(
+      `SELECT s.id, s.name, s.category, s.locality, s.pincode, s.distance_km,
+              s.phone, s.offer, s.is_store_of_day,
+              COUNT(p.id)::int AS product_count,
+              COUNT(p.id) FILTER (WHERE p.available = true AND (p.stock - p.reserved) > 0)::int AS in_stock_count
+       FROM stores s
+       LEFT JOIN products p ON p.store_id = s.id
+       ${whereClause}
+       GROUP BY s.id
+       ORDER BY s.is_store_of_day DESC, s.distance_km ASC, s.name ASC`,
+      params,
+    );
+
+    return res.rows.map((r) => this.mapStore(r));
+  }
+
+  async getMarketplaceSummary(): Promise<MarketplaceSummary> {
+    const stores = await this.listStores();
+    const totalAvailable = stores.reduce((sum, s) => sum + s.inStockCount, 0);
+    const storeOfTheDay = stores.find((s) => s.isStoreOfDay) ?? stores[0] ?? null;
+
+    return {
+      liveShopsCount: stores.length,
+      availableItemsCount: totalAvailable,
+      featuredLocality: storeOfTheDay?.locality ?? 'T. Nagar, Chennai',
+      storeOfTheDay,
+    };
+  }
+
+  async getStoreById(storeId: string): Promise<StoreSummaryView> {
+    const res = await this.db.query<StoreRow>(
+      `SELECT s.id, s.name, s.category, s.locality, s.pincode, s.distance_km,
+              s.phone, s.offer, s.is_store_of_day,
+              COUNT(p.id)::int AS product_count,
+              COUNT(p.id) FILTER (WHERE p.available = true AND (p.stock - p.reserved) > 0)::int AS in_stock_count
+       FROM stores s
+       LEFT JOIN products p ON p.store_id = s.id
+       WHERE s.id = $1
+       GROUP BY s.id`,
+      [storeId],
+    );
+    const row = res.rows[0];
+    if (!row) {
+      throw new NotFoundException('Store not found');
+    }
+    return this.mapStore(row);
+  }
+
+  async updateMyStore(storeId: string | undefined, dto: UpdateStoreDto): Promise<StoreSummaryView> {
+    if (!storeId) {
+      throw new BadRequestException('Retailer profile has no linked store');
+    }
+
+    await this.db.transaction(async (tx) => {
+      if (dto.isStoreOfDay === true) {
+        await tx.query('UPDATE stores SET is_store_of_day = false WHERE id <> $1', [storeId]);
+      }
+
+      const fields: string[] = [];
+      const values: unknown[] = [];
+
+      if (dto.name !== undefined) {
+        values.push(dto.name.trim());
+        fields.push(`name = $${values.length}`);
+      }
+      if (dto.locality !== undefined) {
+        values.push(dto.locality.trim());
+        fields.push(`locality = $${values.length}`);
+      }
+      if (dto.offer !== undefined) {
+        values.push(dto.offer ? dto.offer.trim() : null);
+        fields.push(`offer = $${values.length}`);
+      }
+      if (dto.distanceKm !== undefined) {
+        values.push(dto.distanceKm);
+        fields.push(`distance_km = $${values.length}`);
+      }
+      if (dto.isStoreOfDay !== undefined) {
+        values.push(dto.isStoreOfDay);
+        fields.push(`is_store_of_day = $${values.length}`);
+      }
+
+      if (fields.length > 0) {
+        values.push(storeId);
+        await tx.query(
+          `UPDATE stores SET ${fields.join(', ')} WHERE id = $${values.length}`,
+          values,
+        );
+      }
+    });
+
+    return this.getStoreById(storeId);
+  }
+}

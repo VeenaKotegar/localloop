@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300">
+<rect width="400" height="300" fill="#F6EBDD"/>
+<circle cx="320" cy="60" r="90" fill="#C98A2C" opacity="0.14"/>
+<circle cx="70" cy="250" r="70" fill="#783109" opacity="0.08"/>
+<rect x="115" y="52" width="170" height="150" rx="22" fill="#FFFFFF" stroke="#C98A2C" stroke-width="3" opacity="0.94"/>
+<circle cx="200" cy="112" r="34" fill="#C98A2C" opacity="0.2"/>
+<path d="M182 118c0-18 16-30 34-26-4 18-16 30-34 26z" fill="#783109" opacity="0.85"/>
+<text x="200" y="176" text-anchor="middle" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="15" font-weight="700" fill="#783109" letter-spacing="1.2">GINGELLY OIL</text>
+<rect x="136" y="218" width="128" height="28" rx="14" fill="#783109" opacity="0.1"/>
+<text x="200" y="237" text-anchor="middle" font-family="Inter, sans-serif" font-size="12" font-weight="600" fill="#783109">Wood-Pressed</text>
+</svg>

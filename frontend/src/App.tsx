@@ -1,0 +1,93 @@
+import { useCallback, useEffect, useState } from 'react';
+import { api, getSavedToken, setSavedToken } from './api/client';
+import { CustomerDashboard } from './pages/CustomerDashboard';
+import { LandingPage } from './pages/LandingPage';
+import { RetailerDashboard } from './pages/RetailerDashboard';
+import type { AuthResponse, AuthUser, MarketplaceSummary } from './types';
+
+export function App() {
+  const [user, setUser] = useState<AuthUser | null>(null);
+  const [summary, setSummary] = useState<MarketplaceSummary | null>(null);
+  const [initializing, setInitializing] = useState(true);
+
+  const loadSummary = useCallback(async () => {
+    try {
+      const s = await api.getSummary();
+      setSummary(s);
+    } catch {
+      // backend might still be booting; ignored on initial load
+    }
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    async function bootstrap() {
+      await loadSummary();
+      const token = getSavedToken();
+      if (token) {
+        try {
+          const me = await api.getMe();
+          if (active) setUser(me);
+        } catch {
+          setSavedToken(null);
+        }
+      }
+      if (active) setInitializing(false);
+    }
+    void bootstrap();
+    return () => {
+      active = false;
+    };
+  }, [loadSummary]);
+
+  function handleAuthenticated(auth: AuthResponse) {
+    setSavedToken(auth.accessToken);
+    setUser(auth.user);
+    void loadSummary();
+  }
+
+  function handleLogout() {
+    setSavedToken(null);
+    setUser(null);
+    void loadSummary();
+  }
+
+  async function handleDemoReset() {
+    await api.resetDemo();
+    setSavedToken(null);
+    setUser(null);
+    await loadSummary();
+  }
+
+  if (initializing) {
+    return (
+      <div className="min-h-screen bg-surface flex items-center justify-center text-sm font-medium text-on-surface-variant">
+        Loading LOCALLOOP...
+      </div>
+    );
+  }
+
+  if (!user) {
+    return (
+      <LandingPage
+        summary={summary}
+        onAuthenticated={handleAuthenticated}
+        onDemoReset={handleDemoReset}
+      />
+    );
+  }
+
+  if (user.role === 'retailer') {
+    return <RetailerDashboard user={user} onLogout={handleLogout} />;
+  }
+
+  return (
+    <CustomerDashboard
+      user={user}
+      summary={summary}
+      onLogout={handleLogout}
+    />
+  );
+}
+
+export default App;
