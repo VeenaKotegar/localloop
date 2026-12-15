@@ -1,11 +1,15 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import {
   Award,
+  Banknote,
   CheckCircle2,
+  Coins,
+  CreditCard,
   Flame,
   LogOut,
   MapPin,
   Megaphone,
+  MessageSquare,
   Minus,
   Plus,
   Radar,
@@ -13,26 +17,39 @@ import {
   Search,
   ShoppingBag,
   ShoppingBasket,
-  Sparkles,
   Store,
   Trash2,
+  Wallet,
 } from 'lucide-react';
 import { BrandFooter, BrandHeader } from '../components/BrandHeader';
+import { FeedbackSection } from '../components/FeedbackSection';
 import { api, ApiError, resolveMediaUrl } from '../api/client';
 import type {
   AuthUser,
   CartSummary,
+  FeedbackOverview,
   FindRequest,
   LoyaltyPassport,
   MarketplaceSummary,
   Order,
   OrderMode,
   OrderStatus,
+  PaymentMethod,
   Product,
+  Region,
   StoreCategory,
 } from '../types';
 
-type CustomerTab = 'shop' | 'radar' | 'find' | 'orders' | 'loyalty';
+type CustomerTab = 'shop' | 'radar' | 'find' | 'orders' | 'loyalty' | 'feedback';
+
+const REGIONS: readonly ('All' | Region)[] = ['All', 'Bangalore City', 'Bengaluru Rural'];
+
+const PAYMENT_METHODS: readonly PaymentMethod[] = [
+  'UPI',
+  'Credit Card',
+  'Debit Card',
+  'COD',
+];
 
 const CATEGORIES: readonly ('All' | StoreCategory)[] = [
   'All',
@@ -67,6 +84,7 @@ export function CustomerDashboard({
   const [tab, setTab] = useState<CustomerTab>('shop');
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState<'All' | StoreCategory>('All');
+  const [regionFilter, setRegionFilter] = useState<'All' | Region>('All');
   const [selectedStoreId, setSelectedStoreId] = useState<string | null>(null);
 
   const [products, setProducts] = useState<Product[]>([]);
@@ -79,8 +97,16 @@ export function CustomerDashboard({
   const [orders, setOrders] = useState<Order[]>([]);
   const [requests, setRequests] = useState<FindRequest[]>([]);
   const [loyalty, setLoyalty] = useState<LoyaltyPassport | null>(null);
+  const [feedback, setFeedback] = useState<FeedbackOverview | null>(null);
 
   const [checkoutMode, setCheckoutMode] = useState<OrderMode>('Pickup');
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('UPI');
+  const [upiId, setUpiId] = useState('karthik@okaxis');
+  const [cardHolder, setCardHolder] = useState(user.name);
+  const [cardLast4, setCardLast4] = useState('4242');
+  const [cardExpiry, setCardExpiry] = useState('08/28');
+  const [useCoins, setUseCoins] = useState(false);
+  const [coinsToUseInput, setCoinsToUseInput] = useState(0);
   const [deliveryAddress, setDeliveryAddress] = useState(
     `${user.locality}, ${user.pincode}`,
   );
@@ -103,29 +129,32 @@ export function CustomerDashboard({
 
   const refreshCore = useCallback(async () => {
     try {
-      const [prods, c, ord, reqs, loy] = await Promise.all([
+      const [prods, c, ord, reqs, loy, fb] = await Promise.all([
         api.listProducts({
           search: search.trim() || undefined,
           category,
+          region: regionFilter,
           storeId: selectedStoreId || undefined,
         }),
         api.getCart(),
         api.getCustomerOrders(),
         api.listRequests(),
         api.getLoyalty(),
+        api.getFeedback(),
       ]);
       setProducts(prods);
       setCart(c);
       setOrders(ord);
       setRequests(reqs);
       setLoyalty(loy);
+      setFeedback(fb);
     } catch (err) {
       showToast(
         'err',
         err instanceof ApiError ? err.message : 'Failed to refresh marketplace',
       );
     }
-  }, [category, search, selectedStoreId, showToast]);
+  }, [category, regionFilter, search, selectedStoreId, showToast]);
 
   useEffect(() => {
     void refreshCore();
@@ -135,7 +164,7 @@ export function CustomerDashboard({
     if (tab !== 'radar') return;
     let cancelled = false;
     api
-      .getRadar(search.trim() || undefined, category)
+      .getRadar(search.trim() || undefined, category, regionFilter)
       .then((rows) => {
         if (!cancelled) setRadarProducts(rows);
       })
@@ -150,7 +179,7 @@ export function CustomerDashboard({
     return () => {
       cancelled = true;
     };
-  }, [tab, search, category, showToast]);
+  }, [tab, search, category, regionFilter, showToast]);
 
   const cartQtyMap = useMemo(() => {
     const map = new Map<string, number>();
@@ -193,6 +222,23 @@ export function CustomerDashboard({
     }
   }
 
+  const availableCoins = loyalty?.pointsBalance ?? 0;
+  const maxCoinsUsable = Math.min(
+    availableCoins,
+    Math.floor(cart.totalPayable),
+  );
+  const coinsApplied = useCoins
+    ? Math.min(Math.max(0, Math.floor(coinsToUseInput)), maxCoinsUsable)
+    : 0;
+  const netPayable = Math.max(
+    0,
+    Math.round((cart.totalPayable - coinsApplied) * 100) / 100,
+  );
+  const projectedEarnedCoins =
+    netPayable < 50
+      ? 0
+      : Math.floor(netPayable / 50) + (netPayable >= 15000 ? 100 : 0);
+
   async function handlePlaceOrder() {
     if (placingOrder || cart.totalItems === 0) return;
     setPlacingOrder(true);
@@ -201,14 +247,29 @@ export function CustomerDashboard({
         typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
           ? crypto.randomUUID()
           : `${Date.now()}-${Math.random()}`;
+      const paymentDetails =
+        paymentMethod === 'UPI'
+          ? { upiId: upiId.trim() }
+          : paymentMethod === 'Credit Card' || paymentMethod === 'Debit Card'
+            ? {
+                cardHolder: cardHolder.trim(),
+                cardLast4: cardLast4.trim(),
+                expiry: cardExpiry.trim(),
+              }
+            : undefined;
       const created = await api.checkout({
         mode: checkoutMode,
+        paymentMethod,
+        paymentDetails,
+        coinsToUse: coinsApplied > 0 ? coinsApplied : undefined,
         address: checkoutMode === 'Delivery' ? deliveryAddress : undefined,
         idempotencyKey,
       });
+      setUseCoins(false);
+      setCoinsToUseInput(0);
       showToast(
         'ok',
-        `Placed ${created.length} store order${created.length > 1 ? 's' : ''} (${created
+        `Placed ${created.length} store order${created.length > 1 ? 's' : ''} via ${paymentMethod} (${created
           .map((o) => o.orderCode)
           .join(', ')})`,
       );
@@ -334,8 +395,8 @@ export function CustomerDashboard({
               onClick={() => setTab('loyalty')}
               className="hidden sm:flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-tertiary-fixed text-on-tertiary-fixed text-xs font-bold tabular-nums hover:bg-tertiary-fixed-dim/50 transition-colors"
             >
-              <Award className="w-4 h-4 text-tertiary" />
-              <span>{loyalty?.pointsBalance ?? 0} pts</span>
+              <Coins className="w-4 h-4 text-tertiary" />
+              <span>{loyalty?.pointsBalance ?? 0} Coins (₹{loyalty?.pointsBalance ?? 0})</span>
             </button>
             <button
               type="button"
@@ -367,7 +428,8 @@ export function CustomerDashboard({
                   ['radar', 'Nearby Stock Radar', Radar],
                   ['find', 'Find It For Me', Megaphone],
                   ['orders', `My Orders (${orders.length})`, ReceiptText],
-                  ['loyalty', 'Loyalty Passport', Award],
+                  ['loyalty', 'Loyalty Coins', Award],
+                  ['feedback', 'Feedback', MessageSquare],
                 ] as const
               ).map(([id, label, Icon]) => (
                 <button
@@ -422,6 +484,30 @@ export function CustomerDashboard({
                   placeholder="Search groceries, medicines, hardware, stores..."
                   className="w-full pl-12 pr-4 py-3.5 rounded-xl bg-surface-container-lowest border border-outline-variant text-sm text-on-surface placeholder:text-on-surface-variant focus:outline-none focus:ring-2 focus:ring-primary-container shadow-sm"
                 />
+              </div>
+
+              {/* Bengaluru Region Filter */}
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2 overflow-x-auto no-scrollbar">
+                  {REGIONS.map((reg) => (
+                    <button
+                      key={reg}
+                      type="button"
+                      onClick={() => setRegionFilter(reg)}
+                      className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold transition-colors ${
+                        regionFilter === reg
+                          ? 'bg-tertiary-container text-on-tertiary shadow-sm'
+                          : 'bg-surface-container-lowest border border-outline-variant text-on-surface-variant hover:bg-surface-container'
+                      }`}
+                    >
+                      <MapPin className="w-3.5 h-3.5" />
+                      <span>{reg === 'All' ? 'All Bengaluru Regions' : reg}</span>
+                    </button>
+                  ))}
+                </div>
+                <span className="text-[11px] font-medium text-on-surface-variant tabular-nums">
+                  {products.length} items shown
+                </span>
               </div>
 
               {/* Category Chips */}
@@ -503,6 +589,7 @@ export function CustomerDashboard({
                     onClick={() => {
                       setSearch('');
                       setCategory('All');
+                      setRegionFilter('All');
                       setSelectedStoreId(null);
                     }}
                     className="px-4 py-2 rounded-lg bg-primary-container text-on-primary text-xs font-semibold"
@@ -547,7 +634,7 @@ export function CustomerDashboard({
                             <p className="text-xs font-medium text-on-surface-variant flex items-center gap-1">
                               <Store className="w-3.5 h-3.5 text-primary-container shrink-0" />
                               <span className="truncate">
-                                {p.storeName} • {p.distanceKm} km
+                                {p.storeName} • {p.storeRegion} • {p.distanceKm} km
                               </span>
                             </p>
                             <h3 className="font-headline text-base font-bold text-on-surface mt-1 leading-snug">
@@ -749,13 +836,148 @@ export function CustomerDashboard({
                       </div>
                     )}
 
-                    <div className="flex items-center justify-between pt-2 border-t border-outline-variant/60">
-                      <span className="text-sm font-medium text-on-surface-variant">
-                        Total Payable
-                      </span>
-                      <span className="font-headline text-xl font-extrabold text-primary tabular-nums">
-                        ₹{cart.totalPayable}
-                      </span>
+                    {/* Loyalty Coins Redemption (1 Coin = ₹1) */}
+                    {availableCoins > 0 && (
+                      <div className="rounded-xl bg-tertiary-fixed/40 border border-tertiary-fixed-dim p-3 space-y-2">
+                        <div className="flex items-center justify-between gap-2">
+                          <label className="flex items-center gap-2 text-xs font-semibold text-on-surface cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={useCoins}
+                              onChange={(e) => {
+                                const checked = e.target.checked;
+                                setUseCoins(checked);
+                                setCoinsToUseInput(checked ? maxCoinsUsable : 0);
+                              }}
+                              className="rounded border-outline-variant text-primary-container focus:ring-primary-container"
+                            />
+                            <Coins className="w-3.5 h-3.5 text-tertiary" />
+                            <span>Use Loyalty Coins (1 Coin = ₹1)</span>
+                          </label>
+                          <span className="text-[11px] font-bold text-tertiary tabular-nums">
+                            {availableCoins} avail
+                          </span>
+                        </div>
+                        {useCoins && maxCoinsUsable > 0 && (
+                          <div className="space-y-1">
+                            <div className="flex items-center justify-between text-[11px] text-on-surface-variant tabular-nums">
+                              <span>Apply coins:</span>
+                              <span className="font-bold text-primary-container">
+                                {coinsApplied} Coins (-₹{coinsApplied})
+                              </span>
+                            </div>
+                            <input
+                              type="range"
+                              min={0}
+                              max={maxCoinsUsable}
+                              value={coinsApplied}
+                              onChange={(e) =>
+                                setCoinsToUseInput(Number(e.target.value))
+                              }
+                              className="w-full accent-primary-container"
+                            />
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                    {/* Payment Gateway */}
+                    <div className="space-y-2.5 pt-1">
+                      <label className="block text-[11px] font-semibold uppercase tracking-wide text-on-surface-variant">
+                        Payment Gateway
+                      </label>
+                      <div className="grid grid-cols-2 gap-1.5">
+                        {PAYMENT_METHODS.map((pm) => {
+                          const Icon =
+                            pm === 'UPI'
+                              ? Wallet
+                              : pm === 'COD'
+                                ? Banknote
+                                : CreditCard;
+                          return (
+                            <button
+                              key={pm}
+                              type="button"
+                              onClick={() => setPaymentMethod(pm)}
+                              className={`flex items-center justify-center gap-1.5 py-2 px-2 rounded-lg border text-[11px] font-semibold transition-colors ${
+                                paymentMethod === pm
+                                  ? 'border-primary-container bg-secondary-container text-primary-container'
+                                  : 'border-outline-variant bg-surface-container-lowest text-on-surface-variant hover:bg-surface-container'
+                              }`}
+                            >
+                              <Icon className="w-3.5 h-3.5 shrink-0" />
+                              <span>{pm}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+
+                      {paymentMethod === 'UPI' && (
+                        <input
+                          value={upiId}
+                          onChange={(e) => setUpiId(e.target.value)}
+                          placeholder="Enter UPI ID (e.g. name@okaxis)"
+                          className="w-full px-3 py-2 rounded-lg border border-outline-variant bg-surface-container-lowest text-xs focus:outline-none focus:ring-2 focus:ring-primary-container"
+                        />
+                      )}
+
+                      {(paymentMethod === 'Credit Card' ||
+                        paymentMethod === 'Debit Card') && (
+                        <div className="space-y-2">
+                          <input
+                            value={cardHolder}
+                            onChange={(e) => setCardHolder(e.target.value)}
+                            placeholder="Cardholder name"
+                            className="w-full px-3 py-2 rounded-lg border border-outline-variant bg-surface-container-lowest text-xs focus:outline-none focus:ring-2 focus:ring-primary-container"
+                          />
+                          <div className="grid grid-cols-2 gap-2">
+                            <input
+                              value={cardLast4}
+                              onChange={(e) =>
+                                setCardLast4(e.target.value.replace(/\D/g, '').slice(0, 4))
+                              }
+                              placeholder="Last 4 digits (4242)"
+                              maxLength={4}
+                              className="w-full px-3 py-2 rounded-lg border border-outline-variant bg-surface-container-lowest text-xs tabular-nums focus:outline-none focus:ring-2 focus:ring-primary-container"
+                            />
+                            <input
+                              value={cardExpiry}
+                              onChange={(e) => setCardExpiry(e.target.value.slice(0, 5))}
+                              placeholder="MM/YY"
+                              maxLength={5}
+                              className="w-full px-3 py-2 rounded-lg border border-outline-variant bg-surface-container-lowest text-xs tabular-nums focus:outline-none focus:ring-2 focus:ring-primary-container"
+                            />
+                          </div>
+                        </div>
+                      )}
+
+                      {paymentMethod === 'COD' && (
+                        <p className="text-[11px] text-on-surface-variant bg-surface-container-low px-3 py-2 rounded-lg">
+                          Cash on Delivery — pay cash or scan QR at counter pickup / doorstep delivery.
+                        </p>
+                      )}
+                    </div>
+
+                    <div className="space-y-1 pt-2 border-t border-outline-variant/60">
+                      {coinsApplied > 0 && (
+                        <div className="flex items-center justify-between text-xs text-secondary-deep font-semibold tabular-nums">
+                          <span>Loyalty Discount ({coinsApplied} Coins)</span>
+                          <span>-₹{coinsApplied}</span>
+                        </div>
+                      )}
+                      <div className="flex items-center justify-between">
+                        <span className="text-sm font-medium text-on-surface-variant">
+                          Net Payable ({paymentMethod})
+                        </span>
+                        <span className="font-headline text-xl font-extrabold text-primary tabular-nums">
+                          ₹{netPayable}
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-tertiary font-medium tabular-nums">
+                        {projectedEarnedCoins > 0
+                          ? `Earn +${projectedEarnedCoins} Loyalty Coins on completion${netPayable >= 15000 ? ' (includes +100 Bonus!)' : ''}`
+                          : 'Spend ₹50+ to earn Loyalty Coins (₹50 = 1 Coin = ₹1)'}
+                      </p>
                     </div>
 
                     <button
@@ -765,8 +987,10 @@ export function CustomerDashboard({
                       className="w-full py-3 rounded-xl bg-primary-container hover:bg-primary text-on-primary font-headline font-bold text-sm transition-colors disabled:opacity-60"
                     >
                       {placingOrder
-                        ? 'Reserving Stock & Placing...'
-                        : `Place ${cart.stores.length > 1 ? `${cart.stores.length} Split Orders` : 'Order'} →`}
+                        ? `Authorizing ${paymentMethod}...`
+                        : paymentMethod === 'COD'
+                          ? `Place COD Order (₹${netPayable}) →`
+                          : `Pay ₹${netPayable} via ${paymentMethod} →`}
                     </button>
                   </div>
                 )}
@@ -819,14 +1043,30 @@ export function CustomerDashboard({
                   Compare live shelf availability, prices, and walking distance across local shops.
                 </p>
               </div>
-              <div className="relative w-full sm:w-80">
-                <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-on-surface-variant" />
-                <input
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  placeholder="Filter radar by item or area..."
-                  className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-surface-container-lowest border border-outline-variant text-sm"
-                />
+              <div className="flex flex-wrap items-center gap-2">
+                {REGIONS.map((reg) => (
+                  <button
+                    key={reg}
+                    type="button"
+                    onClick={() => setRegionFilter(reg)}
+                    className={`px-3 py-1.5 rounded-full text-xs font-semibold transition-colors ${
+                      regionFilter === reg
+                        ? 'bg-tertiary-container text-on-tertiary'
+                        : 'bg-surface-container-lowest border border-outline-variant text-on-surface-variant'
+                    }`}
+                  >
+                    {reg}
+                  </button>
+                ))}
+                <div className="relative w-full sm:w-72">
+                  <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-on-surface-variant" />
+                  <input
+                    value={search}
+                    onChange={(e) => setSearch(e.target.value)}
+                    placeholder="Filter radar by item or area..."
+                    className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-surface-container-lowest border border-outline-variant text-sm"
+                  />
+                </div>
               </div>
             </div>
 
@@ -1081,6 +1321,13 @@ export function CustomerDashboard({
                         <p className="text-xs text-on-surface-variant tabular-nums">
                           {order.orderCode} • {order.mode} • {order.address}
                         </p>
+                        <p className="text-[11px] font-semibold text-primary-container mt-1 tabular-nums">
+                          Payment: {order.paymentMethod} ({order.paymentStatus})
+                          {order.paymentReference ? ` · Ref ${order.paymentReference}` : ''}
+                          {order.coinsRedeemed > 0
+                            ? ` · Used ${order.coinsRedeemed} Coins (-₹${order.coinsRedeemed})`
+                            : ''}
+                        </p>
                       </div>
                       <span
                         className={`px-3 py-1 rounded-full text-xs font-bold ${
@@ -1111,7 +1358,7 @@ export function CustomerDashboard({
                       </div>
                       {order.status === 'Completed' && (
                         <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-tertiary-fixed text-on-tertiary-fixed text-xs font-bold tabular-nums">
-                          <Sparkles className="w-3.5 h-3.5" />+{order.pointsEarned} pts earned
+                          <Coins className="w-3.5 h-3.5" />+{order.pointsEarned} Loyalty Coins
                         </span>
                       )}
                       {order.status === 'Pending' && (
@@ -1151,13 +1398,13 @@ export function CustomerDashboard({
               <div className="md:col-span-2 bg-primary-container text-on-primary rounded-xl p-6 flex items-center justify-between">
                 <div>
                   <p className="text-xs uppercase tracking-wider text-on-primary-container font-semibold">
-                    Loyalty Passport Balance
+                    Loyalty Coins Balance (1 Coin = ₹1)
                   </p>
                   <p className="font-headline text-4xl font-extrabold mt-1 tabular-nums">
-                    {loyalty.pointsBalance} pts
+                    {loyalty.pointsBalance} Coins (₹{loyalty.pointsBalance})
                   </p>
                   <p className="text-xs text-primary-fixed mt-1">
-                    Earn 1 point per ₹10 on completed local orders
+                    Min ₹50 order = 1 Coin · ₹15,000+ single order = +100 Bonus Coins
                   </p>
                 </div>
                 <Award className="w-12 h-12 text-tertiary-fixed-dim" />
@@ -1194,7 +1441,7 @@ export function CustomerDashboard({
                     >
                       <div>
                         <span className="inline-block px-2.5 py-1 rounded-full bg-tertiary-fixed text-on-tertiary-fixed text-xs font-bold tabular-nums mb-2">
-                          {rew.pointsCost} pts
+                          {rew.pointsCost} Coins (₹{rew.discountValue})
                         </span>
                         <h3 className="font-headline font-bold text-base text-on-surface">
                           {rew.title}
@@ -1244,13 +1491,27 @@ export function CustomerDashboard({
                         }`}
                       >
                         {entry.pointsDelta >= 0 ? `+${entry.pointsDelta}` : entry.pointsDelta}{' '}
-                        pts
+                        Coins
                       </span>
                     </li>
                   ))}
                 </ul>
               )}
             </div>
+          </section>
+        )}
+
+        {/* TAB 6: FEEDBACK (CUSTOMER END) */}
+        {tab === 'feedback' && (
+          <section className="space-y-4">
+            <h1 className="font-headline text-2xl font-bold text-on-surface">
+              Customer Experience Feedback
+            </h1>
+            <FeedbackSection
+              role="customer"
+              overview={feedback}
+              onUpdated={setFeedback}
+            />
           </section>
         )}
       </main>

@@ -12,6 +12,7 @@ import { CurrentUser, Roles } from '../auth/auth.decorators';
 import type { AuthUser } from '../common/types';
 import { CheckoutDto, UpdateOrderStatusDto } from './orders.dto';
 import {
+  NextMonthPredictionView,
   OrdersService,
   OrderView,
   RetailerOrdersSummary,
@@ -41,6 +42,12 @@ export class OrdersController {
   @Roles('retailer')
   getRetailerOrders(@CurrentUser() user: AuthUser): Promise<RetailerOrdersSummary> {
     return this.ordersService.getRetailerOrders(user.storeId);
+  }
+
+  @Get('prediction')
+  @Roles('retailer')
+  getPrediction(@CurrentUser() user: AuthUser): Promise<NextMonthPredictionView> {
+    return this.ordersService.getRetailerPrediction(user.storeId);
   }
 
   @Patch(':id/status')

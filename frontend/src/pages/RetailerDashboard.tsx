@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, type ChangeEvent, type FormEvent } from 'react';
 import {
   AlertTriangle,
+  BarChart3,
   BellRing,
   Calculator,
   CheckCircle2,
@@ -10,6 +11,7 @@ import {
   IndianRupee,
   LogOut,
   Megaphone,
+  MessageSquare,
   Package,
   PlusCircle,
   ReceiptText,
@@ -24,10 +26,13 @@ import {
   XCircle,
 } from 'lucide-react';
 import { BrandFooter, BrandHeader } from '../components/BrandHeader';
+import { FeedbackSection } from '../components/FeedbackSection';
 import { api, ApiError, resolveMediaUrl } from '../api/client';
 import type {
   AuthUser,
+  FeedbackOverview,
   FindRequest,
+  NextMonthPrediction,
   Order,
   OrderStatus,
   RetailerInventoryOverview,
@@ -37,7 +42,15 @@ import type {
   StoreSummary,
 } from '../types';
 
-type RetailerTab = 'home' | 'products' | 'orders' | 'stock' | 'pricing' | 'demand';
+type RetailerTab =
+  | 'home'
+  | 'products'
+  | 'orders'
+  | 'stock'
+  | 'pricing'
+  | 'demand'
+  | 'prediction'
+  | 'feedback';
 
 const CATEGORIES: readonly StoreCategory[] = [
   'Grocery',
@@ -97,6 +110,8 @@ export function RetailerDashboard({ user, onLogout }: RetailerDashboardProps) {
   const [ordersData, setOrdersData] = useState<RetailerOrdersSummary | null>(null);
   const [storeInfo, setStoreInfo] = useState<StoreSummary | null>(null);
   const [requests, setRequests] = useState<FindRequest[]>([]);
+  const [prediction, setPrediction] = useState<NextMonthPrediction | null>(null);
+  const [feedback, setFeedback] = useState<FeedbackOverview | null>(null);
 
   const [orderFilter, setOrderFilter] = useState<'All' | OrderStatus>('All');
   const [productSearch, setProductSearch] = useState('');
@@ -130,15 +145,19 @@ export function RetailerDashboard({ user, onLogout }: RetailerDashboardProps) {
 
   const refreshAll = useCallback(async () => {
     try {
-      const [inv, ord, stores, reqs] = await Promise.all([
+      const [inv, ord, stores, reqs, pred, fb] = await Promise.all([
         api.getMyInventory(),
         api.getRetailerOrders(),
         api.listStores(),
         api.listRequests(),
+        api.getRetailerPrediction(),
+        api.getFeedback(),
       ]);
       setInventory(inv);
       setOrdersData(ord);
       setRequests(reqs);
+      setPrediction(pred);
+      setFeedback(fb);
       const mine = stores.find((s) => s.id === user.storeId) ?? null;
       setStoreInfo(mine);
       if (mine) {
@@ -378,6 +397,7 @@ export function RetailerDashboard({ user, onLogout }: RetailerDashboardProps) {
             <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-secondary-container text-on-secondary-fixed text-xs font-semibold">
               <span className="w-2 h-2 rounded-full bg-primary-container" />
               Retailer Mode • {storeInfo?.name ?? user.storeName ?? 'My Shop'}
+              {storeInfo?.region ? ` (${storeInfo.region})` : ''}
             </span>
             {storeInfo?.offer && (
               <span className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-tertiary-fixed text-on-tertiary-fixed text-xs font-semibold">
@@ -412,6 +432,8 @@ export function RetailerDashboard({ user, onLogout }: RetailerDashboardProps) {
                   ['stock', 'Stock Health', TrendingUp],
                   ['pricing', 'Pricing & Tools', Calculator],
                   ['demand', `Demand (${openRequestsCount})`, Megaphone],
+                  ['prediction', 'Next Month Prediction', BarChart3],
+                  ['feedback', 'Feedback', MessageSquare],
                 ] as const
               ).map(([id, label, Icon]) => (
                 <button
@@ -1149,6 +1171,155 @@ export function RetailerDashboard({ user, onLogout }: RetailerDashboardProps) {
             </div>
           </section>
         )}
+
+        {/* TAB 7: ORDER PREDICTION FOR NEXT MONTH */}
+        {tab === 'prediction' && prediction && (
+          <section className="space-y-6">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h1 className="font-headline text-2xl font-bold text-on-surface">
+                  Order Prediction for Next Month
+                </h1>
+                <p className="text-sm text-on-surface-variant">
+                  Forecasted demand, projected revenue/profit, and SKU restock plan based on{' '}
+                  <strong className="text-on-surface">{prediction.basedOnOrdersCount}</strong>{' '}
+                  orders and{' '}
+                  <strong className="text-on-surface">{prediction.historicalUnitsSold}</strong>{' '}
+                  historical units sold.
+                </p>
+              </div>
+              <span className="px-3.5 py-1.5 rounded-full bg-secondary-container text-primary-container text-xs font-bold tabular-nums">
+                Trend: {prediction.growthTrendPercent >= 0 ? '+' : ''}
+                {prediction.growthTrendPercent}%
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              <div className="bg-primary-container text-on-primary rounded-2xl p-5 shadow-sm">
+                <p className="text-xs font-semibold text-primary-fixed uppercase tracking-wide">
+                  Predicted Next Month Orders
+                </p>
+                <p className="font-headline text-3xl font-extrabold mt-1 tabular-nums">
+                  {prediction.predictedNextMonthOrders} orders
+                </p>
+                <p className="text-xs text-primary-fixed/90 mt-1 tabular-nums">
+                  Range: {prediction.confidenceMinOrders} – {prediction.confidenceMaxOrders}{' '}
+                  orders
+                </p>
+              </div>
+              <div className="bg-surface-container-lowest border border-outline-variant rounded-2xl p-5 shadow-sm">
+                <p className="text-xs font-semibold text-on-surface-variant">
+                  Projected Monthly Revenue
+                </p>
+                <p className="font-headline text-3xl font-extrabold text-primary mt-1 tabular-nums">
+                  ₹{prediction.predictedNextMonthRevenue.toLocaleString('en-IN')}
+                </p>
+                <p className="text-xs text-on-surface-variant mt-1">
+                  Estimated gross billing
+                </p>
+              </div>
+              <div className="bg-surface-container-lowest border border-outline-variant rounded-2xl p-5 shadow-sm">
+                <p className="text-xs font-semibold text-on-surface-variant">
+                  Projected Monthly Profit
+                </p>
+                <p className="font-headline text-3xl font-extrabold text-secondary-deep mt-1 tabular-nums">
+                  ₹{prediction.predictedNextMonthProfit.toLocaleString('en-IN')}
+                </p>
+                <p className="text-xs text-on-surface-variant mt-1">
+                  Based on SKU margins
+                </p>
+              </div>
+              <div className="bg-surface-container-lowest border border-outline-variant rounded-2xl p-5 shadow-sm">
+                <p className="text-xs font-semibold text-on-surface-variant">
+                  Channel &amp; Payment Mix
+                </p>
+                <p className="font-headline text-2xl font-extrabold text-tertiary mt-1">
+                  {prediction.topPaymentMethod}
+                </p>
+                <p className="text-xs text-on-surface-variant mt-1 tabular-nums">
+                  Pickup share: {prediction.pickupSharePercent}%
+                </p>
+              </div>
+            </div>
+
+            <div className="bg-surface-container-lowest border border-outline-variant rounded-2xl overflow-hidden shadow-sm">
+              <div className="px-6 py-4 border-b border-outline-variant bg-surface-container-low">
+                <h2 className="font-headline text-lg font-bold text-on-surface">
+                  Next Month SKU Demand &amp; Restock Plan
+                </h2>
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-sm">
+                  <thead className="bg-surface-container-low/60 border-b border-outline-variant text-xs uppercase text-on-surface-variant">
+                    <tr>
+                      <th className="px-5 py-3 font-semibold">Product</th>
+                      <th className="px-5 py-3 font-semibold">Past Sales</th>
+                      <th className="px-5 py-3 font-semibold">Predicted Next Month</th>
+                      <th className="px-5 py-3 font-semibold">Available Now</th>
+                      <th className="px-5 py-3 font-semibold">Recommended Restock</th>
+                      <th className="px-5 py-3 font-semibold">Est. Revenue</th>
+                      <th className="px-5 py-3 font-semibold">Status</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-outline-variant/50 tabular-nums">
+                    {prediction.skuForecasts.map((sku) => (
+                      <tr key={sku.productId} className="hover:bg-surface-container-low/40">
+                        <td className="px-5 py-3.5">
+                          <p className="font-semibold text-on-surface">{sku.productName}</p>
+                          <p className="text-xs text-on-surface-variant">
+                            {sku.variant} • {sku.category}
+                          </p>
+                        </td>
+                        <td className="px-5 py-3.5 text-on-surface-variant">
+                          {sku.historicalSales} units
+                        </td>
+                        <td className="px-5 py-3.5 font-bold text-primary-container">
+                          {sku.predictedNextMonthQty} units
+                        </td>
+                        <td className="px-5 py-3.5">{sku.currentAvailable}</td>
+                        <td className="px-5 py-3.5 font-bold text-tertiary">
+                          {sku.recommendedRestockQty > 0
+                            ? `+${sku.recommendedRestockQty} units`
+                            : 'Sufficient'}
+                        </td>
+                        <td className="px-5 py-3.5 font-semibold">
+                          ₹{sku.projectedRevenue.toLocaleString('en-IN')}
+                        </td>
+                        <td className="px-5 py-3.5">
+                          <span
+                            className={`px-2.5 py-1 rounded-full text-xs font-bold ${
+                              sku.urgency === 'Restock Now'
+                                ? 'bg-error-container text-on-error-container'
+                                : sku.urgency === 'Monitor'
+                                  ? 'bg-amber-soft text-tertiary'
+                                  : 'bg-secondary-container text-primary-container'
+                            }`}
+                          >
+                            {sku.urgency}
+                          </span>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </section>
+        )}
+
+        {/* TAB 8: FEEDBACK (RETAILER END) */}
+        {tab === 'feedback' && (
+          <section className="space-y-4">
+            <h1 className="font-headline text-2xl font-bold text-on-surface">
+              Merchant &amp; Platform Feedback
+            </h1>
+            <FeedbackSection
+              role="retailer"
+              overview={feedback}
+              onUpdated={setFeedback}
+            />
+          </section>
+        )}
       </main>
 
       {/* ADD / EDIT PRODUCT MODAL */}
@@ -1372,6 +1543,13 @@ function OrderInboxCard({
             </h2>
             <p className="text-xs text-on-surface-variant tabular-nums">
               Order #{order.orderCode} • {order.mode} ({order.address})
+            </p>
+            <p className="text-[11px] font-semibold text-primary-container mt-0.5 tabular-nums">
+              Payment: {order.paymentMethod} ({order.paymentStatus})
+              {order.paymentReference ? ` · ${order.paymentReference}` : ''}
+              {order.coinsRedeemed > 0
+                ? ` · ${order.coinsRedeemed} Loyalty Coins used`
+                : ''}
             </p>
           </div>
         </div>

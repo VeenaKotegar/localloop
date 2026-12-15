@@ -11,6 +11,7 @@ alter table public.requests enable row level security;
 alter table public.request_replies enable row level security;
 alter table public.loyalty_rewards enable row level security;
 alter table public.loyalty_ledger enable row level security;
+alter table public.feedback enable row level security;
 
 -- Profiles: authenticated users read and update only their own profile
 create policy "profiles_select_own" on public.profiles
@@ -205,6 +206,24 @@ create policy "loyalty_ledger_own" on public.loyalty_ledger
     exists (
       select 1 from public.profiles p
       where p.id = loyalty_ledger.customer_id and p.auth_user_id = (select auth.uid())
+    )
+  );
+
+create policy "feedback_select_own" on public.feedback
+  for select to authenticated
+  using (
+    exists (
+      select 1 from public.profiles p
+      where p.id = feedback.profile_id and p.auth_user_id = (select auth.uid())
+    )
+  );
+
+create policy "feedback_insert_own" on public.feedback
+  for insert to authenticated
+  with check (
+    exists (
+      select 1 from public.profiles p
+      where p.id = feedback.profile_id and p.auth_user_id = (select auth.uid())
     )
   );
 

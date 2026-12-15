@@ -1,13 +1,14 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { DatabaseService } from '../database/database.service';
 import { UpdateStoreDto } from './stores.dto';
-import type { StoreCategory } from '../common/types';
+import type { Region, StoreCategory } from '../common/types';
 
 export interface StoreSummaryView {
   id: string;
   name: string;
   category: StoreCategory;
   locality: string;
+  region: Region;
   pincode: string;
   distanceKm: number;
   phone: string | null;
@@ -20,6 +21,8 @@ export interface StoreSummaryView {
 export interface MarketplaceSummary {
   liveShopsCount: number;
   availableItemsCount: number;
+  bangaloreCityShops: number;
+  bengaluruRuralShops: number;
   featuredLocality: string;
   storeOfTheDay: StoreSummaryView | null;
 }
@@ -29,6 +32,7 @@ interface StoreRow extends Record<string, unknown> {
   name: string;
   category: StoreCategory;
   locality: string;
+  region: Region;
   pincode: string;
   distance_km: string | number;
   phone: string | null;
@@ -48,6 +52,7 @@ export class StoresService {
       name: row.name,
       category: row.category,
       locality: row.locality,
+      region: row.region ?? 'Bangalore City',
       pincode: row.pincode,
       distanceKm: Number(row.distance_km),
       phone: row.phone,
@@ -58,16 +63,23 @@ export class StoresService {
     };
   }
 
-  async listStores(category?: string): Promise<StoreSummaryView[]> {
+  async listStores(category?: string, region?: string): Promise<StoreSummaryView[]> {
+    const conditions: string[] = [];
     const params: unknown[] = [];
-    let whereClause = '';
+
     if (category && category !== 'All') {
       params.push(category);
-      whereClause = 'WHERE s.category = $1';
+      conditions.push(`s.category = $${params.length}`);
+    }
+    if (region && region !== 'All') {
+      params.push(region);
+      conditions.push(`s.region = $${params.length}`);
     }
 
+    const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
+
     const res = await this.db.query<StoreRow>(
-      `SELECT s.id, s.name, s.category, s.locality, s.pincode, s.distance_km,
+      `SELECT s.id, s.name, s.category, s.locality, s.region, s.pincode, s.distance_km,
               s.phone, s.offer, s.is_store_of_day,
               COUNT(p.id)::int AS product_count,
               COUNT(p.id) FILTER (WHERE p.available = true AND (p.stock - p.reserved) > 0)::int AS in_stock_count
@@ -90,14 +102,16 @@ export class StoresService {
     return {
       liveShopsCount: stores.length,
       availableItemsCount: totalAvailable,
-      featuredLocality: storeOfTheDay?.locality ?? 'T. Nagar, Chennai',
+      bangaloreCityShops: stores.filter((s) => s.region === 'Bangalore City').length,
+      bengaluruRuralShops: stores.filter((s) => s.region === 'Bengaluru Rural').length,
+      featuredLocality: storeOfTheDay?.locality ?? 'Indiranagar, Bangalore City',
       storeOfTheDay,
     };
   }
 
   async getStoreById(storeId: string): Promise<StoreSummaryView> {
     const res = await this.db.query<StoreRow>(
-      `SELECT s.id, s.name, s.category, s.locality, s.pincode, s.distance_km,
+      `SELECT s.id, s.name, s.category, s.locality, s.region, s.pincode, s.distance_km,
               s.phone, s.offer, s.is_store_of_day,
               COUNT(p.id)::int AS product_count,
               COUNT(p.id) FILTER (WHERE p.available = true AND (p.stock - p.reserved) > 0)::int AS in_stock_count
@@ -134,6 +148,10 @@ export class StoresService {
       if (dto.locality !== undefined) {
         values.push(dto.locality.trim());
         fields.push(`locality = $${values.length}`);
+      }
+      if (dto.region !== undefined) {
+        values.push(dto.region);
+        fields.push(`region = $${values.length}`);
       }
       if (dto.offer !== undefined) {
         values.push(dto.offer ? dto.offer.trim() : null);

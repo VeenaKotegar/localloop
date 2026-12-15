@@ -1,13 +1,14 @@
 import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { DatabaseService } from './database.service';
 import { hashPin } from '../common/password.util';
-import { StoreCategory } from '../common/types';
+import { Region, StoreCategory } from '../common/types';
 
 interface StoreSeed {
   ownerName: string;
   ownerPhone: string;
   storeName: string;
   category: StoreCategory;
+  region: Region;
   locality: string;
   pincode: string;
   distanceKm: number;
@@ -37,10 +38,11 @@ const DEMO_STORES: readonly StoreSeed[] = [
   {
     ownerName: 'Murugan Sundaram',
     ownerPhone: '9876500002',
-    storeName: 'Sri Murugan Provisions',
+    storeName: 'Nandi Provisions',
     category: 'Grocery',
-    locality: 'T. Nagar, Chennai',
-    pincode: '600017',
+    region: 'Bangalore City',
+    locality: 'Indiranagar, Bangalore City',
+    pincode: '560038',
     distanceKm: 0.4,
     offer: '10% off Staples Today',
     isStoreOfDay: true,
@@ -49,10 +51,11 @@ const DEMO_STORES: readonly StoreSeed[] = [
   {
     ownerName: 'Lakshmi Narayanan',
     ownerPhone: '9876500011',
-    storeName: 'Kaveri Medicals',
+    storeName: 'Koramangala Wellness Pharma',
     category: 'Pharma',
-    locality: 'T. Nagar, Chennai',
-    pincode: '600017',
+    region: 'Bangalore City',
+    locality: 'Koramangala, Bangalore City',
+    pincode: '560034',
     distanceKm: 0.55,
     offer: 'Free BP Check on Orders ₹250+',
     isStoreOfDay: false,
@@ -60,10 +63,11 @@ const DEMO_STORES: readonly StoreSeed[] = [
   {
     ownerName: 'Senthil Kumar',
     ownerPhone: '9876500012',
-    storeName: 'Bharath Hardware & Tools',
+    storeName: 'Jayanagar Hardware & Tools',
     category: 'Hardware',
-    locality: 'Pondy Bazaar, Chennai',
-    pincode: '600017',
+    region: 'Bangalore City',
+    locality: 'Jayanagar, Bangalore City',
+    pincode: '560011',
     distanceKm: 0.85,
     offer: '5% off Brass & Plumbing',
     isStoreOfDay: false,
@@ -71,10 +75,11 @@ const DEMO_STORES: readonly StoreSeed[] = [
   {
     ownerName: 'Padma Venkat',
     ownerPhone: '9876500013',
-    storeName: 'Nalli Looms & Cotton',
+    storeName: 'Basavanagudi Handloom House',
     category: 'Clothing',
-    locality: 'T. Nagar, Chennai',
-    pincode: '600017',
+    region: 'Bangalore City',
+    locality: 'Basavanagudi, Bangalore City',
+    pincode: '560004',
     distanceKm: 0.7,
     offer: null,
     isStoreOfDay: false,
@@ -82,43 +87,47 @@ const DEMO_STORES: readonly StoreSeed[] = [
   {
     ownerName: 'Vetrivel R.',
     ownerPhone: '9876500014',
-    storeName: 'Vetri Electricals',
+    storeName: 'Whitefield Spark Electricals',
     category: 'Electronics',
-    locality: 'Usman Rd, Chennai',
-    pincode: '600017',
+    region: 'Bangalore City',
+    locality: 'Whitefield, Bangalore City',
+    pincode: '560066',
     distanceKm: 1.1,
     offer: '1 Year Counter Replacement',
     isStoreOfDay: false,
   },
   {
-    ownerName: 'Anbu Selvan',
-    ownerPhone: '9876500015',
-    storeName: 'Anbu Organic Greens',
-    category: 'Grocery',
-    locality: 'Mambalam, Chennai',
-    pincode: '600033',
-    distanceKm: 1.25,
-    offer: 'Morning Harvest Fresh',
-    isStoreOfDay: false,
-  },
-  {
     ownerName: 'Revathi Krishnan',
     ownerPhone: '9876500016',
-    storeName: 'Cauvery Book & Stationery',
+    storeName: 'Malleswaram Book & Craft',
     category: 'Other',
-    locality: 'T. Nagar, Chennai',
-    pincode: '600017',
+    region: 'Bangalore City',
+    locality: 'Malleswaram, Bangalore City',
+    pincode: '560003',
     distanceKm: 0.9,
     offer: null,
     isStoreOfDay: false,
   },
   {
+    ownerName: 'Anbu Selvan',
+    ownerPhone: '9876500015',
+    storeName: 'Devanahalli Farm Organics',
+    category: 'Grocery',
+    region: 'Bengaluru Rural',
+    locality: 'Devanahalli, Bengaluru Rural',
+    pincode: '562110',
+    distanceKm: 1.25,
+    offer: 'Morning Harvest Fresh',
+    isStoreOfDay: false,
+  },
+  {
     ownerName: 'Dr. Anandraj',
     ownerPhone: '9876500017',
-    storeName: 'GreenLeaf Ayurveda',
+    storeName: 'Doddaballapura Herbals',
     category: 'Pharma',
-    locality: 'West Mambalam, Chennai',
-    pincode: '600033',
+    region: 'Bengaluru Rural',
+    locality: 'Doddaballapura, Bengaluru Rural',
+    pincode: '561203',
     distanceKm: 1.45,
     offer: 'Herbal Immunity Combo',
     isStoreOfDay: false,
@@ -126,10 +135,11 @@ const DEMO_STORES: readonly StoreSeed[] = [
   {
     ownerName: 'Muthuvel P.',
     ownerPhone: '9876500018',
-    storeName: 'Kovai Spices & Millets',
+    storeName: 'Hoskote Millets & Spices',
     category: 'Grocery',
-    locality: 'Alwarpet, Chennai',
-    pincode: '600018',
+    region: 'Bengaluru Rural',
+    locality: 'Hoskote, Bengaluru Rural',
+    pincode: '562114',
     distanceKm: 1.8,
     offer: '15% off Heritage Millets',
     isStoreOfDay: false,
@@ -137,10 +147,11 @@ const DEMO_STORES: readonly StoreSeed[] = [
   {
     ownerName: 'Gokulnath S.',
     ownerPhone: '9876500019',
-    storeName: 'Madras Home Appliances',
+    storeName: 'Nelamangala Home Appliances',
     category: 'Electronics',
-    locality: 'Nungambakkam, Chennai',
-    pincode: '600034',
+    region: 'Bengaluru Rural',
+    locality: 'Nelamangala, Bengaluru Rural',
+    pincode: '562123',
     distanceKm: 2.1,
     offer: null,
     isStoreOfDay: false,
@@ -149,11 +160,11 @@ const DEMO_STORES: readonly StoreSeed[] = [
 
 const DEMO_PRODUCTS: readonly ProductSeed[] = [
   {
-    storeName: 'Sri Murugan Provisions',
-    name: 'Ponni Raw Rice (Aged)',
+    storeName: 'Nandi Provisions',
+    name: 'Sona Masoori Raw Rice (Aged)',
     category: 'Grocery',
     variant: '5 kg',
-    description: 'Single-origin Thanjavur aged Ponni raw rice, stone-cleaned and packed fresh.',
+    description: 'Single-origin aged Karnataka Sona Masoori rice, stone-cleaned and packed fresh.',
     costPrice: 285,
     price: 340,
     mrp: 380,
@@ -165,11 +176,11 @@ const DEMO_PRODUCTS: readonly ProductSeed[] = [
     imageUrl: '/assets/products/grocery-rice.svg',
   },
   {
-    storeName: 'Sri Murugan Provisions',
-    name: 'Cold-Pressed Gingelly Oil',
+    storeName: 'Nandi Provisions',
+    name: 'Cold-Pressed Groundnut Oil',
     category: 'Grocery',
     variant: '500 ml',
-    description: 'Wood-pressed Chekku sesame oil with palm jaggery richness.',
+    description: 'Wood-pressed ghani groundnut oil crafted for daily South Indian cooking.',
     costPrice: 175,
     price: 215,
     mrp: 245,
@@ -181,7 +192,7 @@ const DEMO_PRODUCTS: readonly ProductSeed[] = [
     imageUrl: '/assets/products/grocery-oil.svg',
   },
   {
-    storeName: 'Sri Murugan Provisions',
+    storeName: 'Nandi Provisions',
     name: 'Unpolished Toor Dal',
     category: 'Grocery',
     variant: '1 kg',
@@ -197,8 +208,8 @@ const DEMO_PRODUCTS: readonly ProductSeed[] = [
     imageUrl: '/assets/products/grocery-dal.svg',
   },
   {
-    storeName: 'Sri Murugan Provisions',
-    name: 'Madras Filter Coffee Powder',
+    storeName: 'Nandi Provisions',
+    name: 'Chikmagalur Filter Coffee Powder',
     category: 'Grocery',
     variant: '500 g',
     description: '80:20 Chikmagalur Arabica & Chicory medium-dark roast.',
@@ -213,11 +224,11 @@ const DEMO_PRODUCTS: readonly ProductSeed[] = [
     imageUrl: '/assets/products/grocery-coffee.svg',
   },
   {
-    storeName: 'Sri Murugan Provisions',
-    name: 'Farm Fresh A2 Cow Milk',
+    storeName: 'Nandi Provisions',
+    name: 'Farm Fresh A2 Hallikar Milk',
     category: 'Grocery',
     variant: '500 ml',
-    description: 'Morning batch pasteurized A2 milk in eco pouch.',
+    description: 'Morning batch pasteurized A2 Hallikar cow milk in eco pouch.',
     costPrice: 24,
     price: 30,
     mrp: 32,
@@ -229,7 +240,7 @@ const DEMO_PRODUCTS: readonly ProductSeed[] = [
     imageUrl: '/assets/products/grocery-milk.svg',
   },
   {
-    storeName: 'Kaveri Medicals',
+    storeName: 'Koramangala Wellness Pharma',
     name: 'Dolo 650mg Tablets',
     category: 'Pharma',
     variant: 'Strip of 15',
@@ -245,7 +256,7 @@ const DEMO_PRODUCTS: readonly ProductSeed[] = [
     imageUrl: '/assets/products/pharma-tablets.svg',
   },
   {
-    storeName: 'Kaveri Medicals',
+    storeName: 'Koramangala Wellness Pharma',
     name: 'Digital Clinical Thermometer',
     category: 'Pharma',
     variant: '1 unit',
@@ -261,7 +272,7 @@ const DEMO_PRODUCTS: readonly ProductSeed[] = [
     imageUrl: '/assets/products/pharma-care.svg',
   },
   {
-    storeName: 'Kaveri Medicals',
+    storeName: 'Koramangala Wellness Pharma',
     name: 'ORS Hydration Electrolyte Pack',
     category: 'Pharma',
     variant: 'Pack of 5',
@@ -277,7 +288,7 @@ const DEMO_PRODUCTS: readonly ProductSeed[] = [
     imageUrl: '/assets/products/pharma-tablets.svg',
   },
   {
-    storeName: 'Bharath Hardware & Tools',
+    storeName: 'Jayanagar Hardware & Tools',
     name: 'Brass Padlock 50mm',
     category: 'Hardware',
     variant: 'Heavy Duty • 3 Keys',
@@ -293,7 +304,7 @@ const DEMO_PRODUCTS: readonly ProductSeed[] = [
     imageUrl: '/assets/products/hardware-lock.svg',
   },
   {
-    storeName: 'Bharath Hardware & Tools',
+    storeName: 'Jayanagar Hardware & Tools',
     name: 'PTFE Plumbing Thread Tape',
     category: 'Hardware',
     variant: 'Pack of 4',
@@ -309,7 +320,7 @@ const DEMO_PRODUCTS: readonly ProductSeed[] = [
     imageUrl: '/assets/products/hardware-tools.svg',
   },
   {
-    storeName: 'Nalli Looms & Cotton',
+    storeName: 'Basavanagudi Handloom House',
     name: 'Handloom Cotton Kurta (Sage)',
     category: 'Clothing',
     variant: 'Size L',
@@ -325,11 +336,11 @@ const DEMO_PRODUCTS: readonly ProductSeed[] = [
     imageUrl: '/assets/products/clothing-kurta.svg',
   },
   {
-    storeName: 'Nalli Looms & Cotton',
-    name: 'Madurai Sungudi Cotton Stole',
+    storeName: 'Basavanagudi Handloom House',
+    name: 'Ilkal Cotton Stole',
     category: 'Clothing',
     variant: '2.1 meters',
-    description: 'Lightweight natural-dyed cotton stole for everyday sun protection.',
+    description: 'Lightweight natural-dyed Karnataka handloom cotton stole.',
     costPrice: 220,
     price: 350,
     mrp: 420,
@@ -341,7 +352,7 @@ const DEMO_PRODUCTS: readonly ProductSeed[] = [
     imageUrl: '/assets/products/clothing-kurta.svg',
   },
   {
-    storeName: 'Vetri Electricals',
+    storeName: 'Whitefield Spark Electricals',
     name: 'Warm White LED Bulb 9W',
     category: 'Electronics',
     variant: 'Pack of 2',
@@ -357,7 +368,7 @@ const DEMO_PRODUCTS: readonly ProductSeed[] = [
     imageUrl: '/assets/products/electronics-bulb.svg',
   },
   {
-    storeName: 'Vetri Electricals',
+    storeName: 'Whitefield Spark Electricals',
     name: '3-Pin Surge Extension Spike',
     category: 'Electronics',
     variant: '4 Sockets • 2m',
@@ -373,39 +384,7 @@ const DEMO_PRODUCTS: readonly ProductSeed[] = [
     imageUrl: '/assets/products/electronics-bulb.svg',
   },
   {
-    storeName: 'Anbu Organic Greens',
-    name: 'Country Tomato & Greens Box',
-    category: 'Grocery',
-    variant: '2 kg basket',
-    description: 'Pesticide-free country tomatoes, curry leaves, and coriander.',
-    costPrice: 85,
-    price: 120,
-    mrp: 150,
-    stock: 14,
-    reserved: 0,
-    threshold: 5,
-    salesCount: 31,
-    available: true,
-    imageUrl: '/assets/products/grocery-greens.svg',
-  },
-  {
-    storeName: 'Anbu Organic Greens',
-    name: 'Cold-Pressed Gingelly Oil',
-    category: 'Grocery',
-    variant: '500 ml',
-    description: 'Organic farm-sourced cold-pressed sesame oil.',
-    costPrice: 185,
-    price: 225,
-    mrp: 255,
-    stock: 7,
-    reserved: 0,
-    threshold: 4,
-    salesCount: 11,
-    available: true,
-    imageUrl: '/assets/products/grocery-oil.svg',
-  },
-  {
-    storeName: 'Cauvery Book & Stationery',
+    storeName: 'Malleswaram Book & Craft',
     name: 'Recycled Kraft Ruled Notebooks',
     category: 'Other',
     variant: 'Set of 3 • A4',
@@ -421,11 +400,43 @@ const DEMO_PRODUCTS: readonly ProductSeed[] = [
     imageUrl: '/assets/products/other-stationery.svg',
   },
   {
-    storeName: 'GreenLeaf Ayurveda',
+    storeName: 'Devanahalli Farm Organics',
+    name: 'Country Tomato & Greens Box',
+    category: 'Grocery',
+    variant: '2 kg basket',
+    description: 'Pesticide-free Devanahalli country tomatoes, curry leaves, and coriander.',
+    costPrice: 85,
+    price: 120,
+    mrp: 150,
+    stock: 14,
+    reserved: 0,
+    threshold: 5,
+    salesCount: 31,
+    available: true,
+    imageUrl: '/assets/products/grocery-greens.svg',
+  },
+  {
+    storeName: 'Devanahalli Farm Organics',
+    name: 'Cold-Pressed Sesame Oil',
+    category: 'Grocery',
+    variant: '500 ml',
+    description: 'Rural farm-sourced wood-pressed sesame oil.',
+    costPrice: 185,
+    price: 225,
+    mrp: 255,
+    stock: 7,
+    reserved: 0,
+    threshold: 4,
+    salesCount: 11,
+    available: true,
+    imageUrl: '/assets/products/grocery-oil.svg',
+  },
+  {
+    storeName: 'Doddaballapura Herbals',
     name: 'Tulsi Ginger Herbal Kashayam',
     category: 'Pharma',
     variant: '200 ml',
-    description: 'Traditional soothing herbal concentrate with wild honey.',
+    description: 'Traditional soothing herbal concentrate with wild forest honey.',
     costPrice: 130,
     price: 185,
     mrp: 215,
@@ -437,11 +448,11 @@ const DEMO_PRODUCTS: readonly ProductSeed[] = [
     imageUrl: '/assets/products/pharma-care.svg',
   },
   {
-    storeName: 'Kovai Spices & Millets',
-    name: 'Foxtail Millet (Thinai)',
+    storeName: 'Hoskote Millets & Spices',
+    name: 'Foxtail Millet (Navane)',
     category: 'Grocery',
     variant: '1 kg',
-    description: 'Whole unpolished native thinai grain rich in dietary fiber.',
+    description: 'Whole unpolished Karnataka navane grain rich in dietary fiber.',
     costPrice: 82,
     price: 115,
     mrp: 135,
@@ -453,11 +464,11 @@ const DEMO_PRODUCTS: readonly ProductSeed[] = [
     imageUrl: '/assets/products/grocery-rice.svg',
   },
   {
-    storeName: 'Kovai Spices & Millets',
-    name: 'Idli Rice (Salem Parboiled)',
+    storeName: 'Hoskote Millets & Spices',
+    name: 'Idli Rice (Aged Karnataka Batch)',
     category: 'Grocery',
     variant: '10 kg',
-    description: 'Soft fluffy idli batter rice, aged 12 months.',
+    description: 'Soft fluffy idli batter parboiled rice, aged 12 months.',
     costPrice: 480,
     price: 590,
     mrp: 650,
@@ -469,7 +480,7 @@ const DEMO_PRODUCTS: readonly ProductSeed[] = [
     imageUrl: '/assets/products/grocery-rice.svg',
   },
   {
-    storeName: 'Madras Home Appliances',
+    storeName: 'Nelamangala Home Appliances',
     name: 'Stainless Steel Electric Kettle',
     category: 'Electronics',
     variant: '1.5 Litre',
@@ -501,7 +512,7 @@ export class SeedService implements OnModuleInit {
     );
     if (Number(existing.rows[0]?.count ?? '0') === 0) {
       await this.resetDemoData();
-      this.logger.log('Seeded initial LOCALLOOP demo dataset');
+      this.logger.log('Seeded initial LOCALLOOP Bengaluru demo dataset');
     }
   }
 
@@ -513,6 +524,7 @@ export class SeedService implements OnModuleInit {
     const demoPinHash = hashPin('1234');
 
     return this.db.transaction(async (tx) => {
+      await tx.query('DELETE FROM feedback');
       await tx.query('DELETE FROM loyalty_ledger');
       await tx.query('DELETE FROM loyalty_rewards');
       await tx.query('DELETE FROM request_replies');
@@ -524,41 +536,46 @@ export class SeedService implements OnModuleInit {
       await tx.query('DELETE FROM stores');
       await tx.query('DELETE FROM profiles');
 
-      // Seed demo customer + second sample customer
+      // Seed demo customer (Bangalore City) + second customer (Bengaluru Rural)
       const karthikRes = await tx.query<{ id: string }>(
-        `INSERT INTO profiles (role, name, phone, pincode, locality, pin_hash, is_demo)
-         VALUES ('customer', 'Karthik Subramanian', '9876500001', '600017', 'T. Nagar, Chennai', $1, true)
+        `INSERT INTO profiles (role, name, phone, pincode, region, locality, pin_hash, is_demo)
+         VALUES ('customer', 'Karthik Subramanian', '9876500001', '560038', 'Bangalore City', '100ft Rd, Indiranagar', $1, true)
          RETURNING id`,
         [demoPinHash],
       );
       const karthikId = karthikRes.rows[0].id;
 
       const meenakshiRes = await tx.query<{ id: string }>(
-        `INSERT INTO profiles (role, name, phone, pincode, locality, pin_hash, is_demo)
-         VALUES ('customer', 'Meenakshi Sundaram', '9876500003', '600017', 'Pondy Bazaar, Chennai', $1, false)
+        `INSERT INTO profiles (role, name, phone, pincode, region, locality, pin_hash, is_demo)
+         VALUES ('customer', 'Meenakshi Sundaram', '9876500003', '562110', 'Bengaluru Rural', 'Fort Rd, Devanahalli', $1, false)
          RETURNING id`,
         [demoPinHash],
       );
       const meenakshiId = meenakshiRes.rows[0].id;
 
       const storeIdByName = new Map<string, string>();
+      let muruganOwnerId = '';
 
       for (const s of DEMO_STORES) {
         const ownerRes = await tx.query<{ id: string }>(
-          `INSERT INTO profiles (role, name, phone, pincode, locality, pin_hash, is_demo)
-           VALUES ('retailer', $1, $2, $3, $4, $5, $6)
+          `INSERT INTO profiles (role, name, phone, pincode, region, locality, pin_hash, is_demo)
+           VALUES ('retailer', $1, $2, $3, $4, $5, $6, $7)
            RETURNING id`,
-          [s.ownerName, s.ownerPhone, s.pincode, s.locality, demoPinHash, Boolean(s.isDemoOwner)],
+          [s.ownerName, s.ownerPhone, s.pincode, s.region, s.locality, demoPinHash, Boolean(s.isDemoOwner)],
         );
         const ownerId = ownerRes.rows[0].id;
+        if (s.isDemoOwner) {
+          muruganOwnerId = ownerId;
+        }
         const storeRes = await tx.query<{ id: string }>(
-          `INSERT INTO stores (owner_id, name, category, locality, pincode, distance_km, phone, offer, is_store_of_day)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+          `INSERT INTO stores (owner_id, name, category, region, locality, pincode, distance_km, phone, offer, is_store_of_day)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
            RETURNING id`,
           [
             ownerId,
             s.storeName,
             s.category,
+            s.region,
             s.locality,
             s.pincode,
             s.distanceKm,
@@ -607,95 +624,177 @@ export class SeedService implements OnModuleInit {
         });
       }
 
-      const muruganStoreId = storeIdByName.get('Sri Murugan Provisions')!;
-      const kaveriStoreId = storeIdByName.get('Kaveri Medicals')!;
+      const nandiStoreId = storeIdByName.get('Nandi Provisions')!;
+      const pharmaStoreId = storeIdByName.get('Koramangala Wellness Pharma')!;
 
-      // Pending Order 1 (matches reserved: 2 Rice, 1 Gingelly Oil, 2 Toor Dal)
+      const rice = productByKey.get('Nandi Provisions::Sona Masoori Raw Rice (Aged)')!;
+      const oil = productByKey.get('Nandi Provisions::Cold-Pressed Groundnut Oil')!;
+      const dal = productByKey.get('Nandi Provisions::Unpolished Toor Dal')!;
+      const coffee = productByKey.get('Nandi Provisions::Chikmagalur Filter Coffee Powder')!;
+      const milk = productByKey.get('Nandi Provisions::Farm Fresh A2 Hallikar Milk')!;
+      const dolo = productByKey.get('Koramangala Wellness Pharma::Dolo 650mg Tablets')!;
+      const therm = productByKey.get('Koramangala Wellness Pharma::Digital Clinical Thermometer')!;
+
+      // Pending Order 1 (matches reserved: 2 Rice, 1 Groundnut Oil, 2 Toor Dal)
       const order1Res = await tx.query<{ id: string }>(
-        `INSERT INTO orders (order_code, store_id, customer_id, total, mode, address, status)
-         VALUES ('LL-1042', $1, $2, 1205.00, 'Pickup', 'Counter Pickup at T. Nagar', 'Pending')
+        `INSERT INTO orders (
+           order_code, store_id, customer_id, total, mode, address,
+           payment_method, payment_status, payment_reference, status
+         )
+         VALUES ('LL-1042', $1, $2, 1205.00, 'Pickup', 'Counter Pickup at Indiranagar', 'UPI', 'Paid', 'PAY-UPI-LL1042', 'Pending')
          RETURNING id`,
-        [muruganStoreId, karthikId],
+        [nandiStoreId, karthikId],
       );
-      const order1Id = order1Res.rows[0].id;
-      const rice = productByKey.get('Sri Murugan Provisions::Ponni Raw Rice (Aged)')!;
-      const oil = productByKey.get('Sri Murugan Provisions::Cold-Pressed Gingelly Oil')!;
-      const dal = productByKey.get('Sri Murugan Provisions::Unpolished Toor Dal')!;
       await tx.query(
         `INSERT INTO order_items (order_id, product_id, product_name, variant, qty, unit_price)
-         VALUES ($1, $2, 'Ponni Raw Rice (Aged)', $3, 2, 340),
-                ($1, $4, 'Cold-Pressed Gingelly Oil', $5, 1, 215),
+         VALUES ($1, $2, 'Sona Masoori Raw Rice (Aged)', $3, 2, 340),
+                ($1, $4, 'Cold-Pressed Groundnut Oil', $5, 1, 215),
                 ($1, $6, 'Unpolished Toor Dal', $7, 2, 155)`,
-        [order1Id, rice.id, rice.variant, oil.id, oil.variant, dal.id, dal.variant],
+        [order1Res.rows[0].id, rice.id, rice.variant, oil.id, oil.variant, dal.id, dal.variant],
       );
 
-      // Pending Order 2 (matches reserved: 1 Filter Coffee, 3 Milk)
+      // Pending Order 2 (matches reserved: 1 Coffee Powder, 3 Milk)
       const order2Res = await tx.query<{ id: string }>(
-        `INSERT INTO orders (order_code, store_id, customer_id, total, mode, address, status)
-         VALUES ('LL-1043', $1, $2, 350.00, 'Delivery', '14 North Usman Rd, T. Nagar, 600017', 'Pending')
+        `INSERT INTO orders (
+           order_code, store_id, customer_id, total, mode, address,
+           payment_method, payment_status, payment_reference, status
+         )
+         VALUES ('LL-1043', $1, $2, 350.00, 'Delivery', 'Fort Rd, Devanahalli, 562110', 'COD', 'Pending', 'COD-LL-1043', 'Pending')
          RETURNING id`,
-        [muruganStoreId, meenakshiId],
+        [nandiStoreId, meenakshiId],
       );
-      const order2Id = order2Res.rows[0].id;
-      const coffee = productByKey.get('Sri Murugan Provisions::Madras Filter Coffee Powder')!;
-      const milk = productByKey.get('Sri Murugan Provisions::Farm Fresh A2 Cow Milk')!;
       await tx.query(
         `INSERT INTO order_items (order_id, product_id, product_name, variant, qty, unit_price)
-         VALUES ($1, $2, 'Madras Filter Coffee Powder', $3, 1, 260),
-                ($1, $4, 'Farm Fresh A2 Cow Milk', $5, 3, 30)`,
-        [order2Id, coffee.id, coffee.variant, milk.id, milk.variant],
+         VALUES ($1, $2, 'Chikmagalur Filter Coffee Powder', $3, 1, 260),
+                ($1, $4, 'Farm Fresh A2 Hallikar Milk', $5, 3, 30)`,
+        [order2Res.rows[0].id, coffee.id, coffee.variant, milk.id, milk.variant],
       );
 
-      // Historical Completed Order for Karthik (awards 145 points)
+      // Historical Completed Order LL-1018 (₹1450 -> 29 Loyalty Coins @ ₹50/coin)
       const order3Res = await tx.query<{ id: string }>(
-        `INSERT INTO orders (order_code, store_id, customer_id, total, mode, address, status, points_earned, completed_at)
-         VALUES ('LL-1018', $1, $2, 1450.00, 'Pickup', 'Counter Pickup', 'Completed', 145, now() - interval '2 days')
+        `INSERT INTO orders (
+           order_code, store_id, customer_id, total, mode, address,
+           payment_method, payment_status, payment_reference, status, points_earned, completed_at
+         )
+         VALUES ('LL-1018', $1, $2, 1450.00, 'Pickup', 'Counter Pickup', 'UPI', 'Paid', 'PAY-UPI-LL1018', 'Completed', 29, now() - interval '3 days')
          RETURNING id`,
-        [kaveriStoreId, karthikId],
+        [pharmaStoreId, karthikId],
       );
-      const order3Id = order3Res.rows[0].id;
-      const dolo = productByKey.get('Kaveri Medicals::Dolo 650mg Tablets')!;
-      const therm = productByKey.get('Kaveri Medicals::Digital Clinical Thermometer')!;
       await tx.query(
         `INSERT INTO order_items (order_id, product_id, product_name, variant, qty, unit_price)
          VALUES ($1, $2, 'Dolo 650mg Tablets', $3, 10, 32),
                 ($1, $4, 'Digital Clinical Thermometer', $5, 5, 226)`,
-        [order3Id, dolo.id, dolo.variant, therm.id, therm.variant],
+        [order3Res.rows[0].id, dolo.id, dolo.variant, therm.id, therm.variant],
       );
-
       await tx.query(
         `INSERT INTO loyalty_ledger (customer_id, order_id, points_delta, kind, description)
-         VALUES ($1, $2, 145, 'EARNED', 'Completed Order LL-1018 (₹1,450)')`,
-        [karthikId, order3Id],
+         VALUES ($1, $2, 29, 'EARNED', 'Completed Order LL-1018 (₹1,450 — 29 Loyalty Coins)')`,
+        [karthikId, order3Res.rows[0].id],
       );
 
-      // Loyalty rewards catalog
+      // Historical Completed Order LL-1015 at Nandi Provisions (₹680 -> 13 Loyalty Coins)
+      const order4Res = await tx.query<{ id: string }>(
+        `INSERT INTO orders (
+           order_code, store_id, customer_id, total, mode, address,
+           payment_method, payment_status, payment_reference, status, points_earned, completed_at
+         )
+         VALUES ('LL-1015', $1, $2, 680.00, 'Pickup', 'Counter Pickup at Indiranagar', 'Credit Card', 'Paid', 'PAY-CC-LL1015', 'Completed', 13, now() - interval '10 days')
+         RETURNING id`,
+        [nandiStoreId, karthikId],
+      );
+      await tx.query(
+        `INSERT INTO order_items (order_id, product_id, product_name, variant, qty, unit_price)
+         VALUES ($1, $2, 'Sona Masoori Raw Rice (Aged)', $3, 2, 340)`,
+        [order4Res.rows[0].id, rice.id, rice.variant],
+      );
+      await tx.query(
+        `INSERT INTO loyalty_ledger (customer_id, order_id, points_delta, kind, description)
+         VALUES ($1, $2, 13, 'EARNED', 'Completed Order LL-1015 (₹680 — 13 Loyalty Coins)')`,
+        [karthikId, order4Res.rows[0].id],
+      );
+
+      // Historical Completed Order LL-1009 at Nandi Provisions (₹550 -> 11 Loyalty Coins)
+      const order5Res = await tx.query<{ id: string }>(
+        `INSERT INTO orders (
+           order_code, store_id, customer_id, total, mode, address,
+           payment_method, payment_status, payment_reference, status, points_earned, completed_at
+         )
+         VALUES ('LL-1009', $1, $2, 550.00, 'Delivery', 'Fort Rd, Devanahalli, 562110', 'Debit Card', 'Paid', 'PAY-DC-LL1009', 'Completed', 11, now() - interval '24 days')
+         RETURNING id`,
+        [nandiStoreId, meenakshiId],
+      );
+      await tx.query(
+        `INSERT INTO order_items (order_id, product_id, product_name, variant, qty, unit_price)
+         VALUES ($1, $2, 'Chikmagalur Filter Coffee Powder', $3, 2, 260),
+                ($1, $4, 'Farm Fresh A2 Hallikar Milk', $5, 1, 30)`,
+        [order5Res.rows[0].id, coffee.id, coffee.variant, milk.id, milk.variant],
+      );
+      await tx.query(
+        `INSERT INTO loyalty_ledger (customer_id, order_id, points_delta, kind, description)
+         VALUES ($1, $2, 11, 'EARNED', 'Completed Order LL-1009 (₹550 — 11 Loyalty Coins)')`,
+        [meenakshiId, order5Res.rows[0].id],
+      );
+
+      // Historical Completed Order LL-1004 at Nandi Provisions (₹525 -> 10 Loyalty Coins)
+      const order6Res = await tx.query<{ id: string }>(
+        `INSERT INTO orders (
+           order_code, store_id, customer_id, total, mode, address,
+           payment_method, payment_status, payment_reference, status, points_earned, completed_at
+         )
+         VALUES ('LL-1004', $1, $2, 525.00, 'Pickup', 'Counter Pickup at Indiranagar', 'UPI', 'Paid', 'PAY-UPI-LL1004', 'Completed', 10, now() - interval '38 days')
+         RETURNING id`,
+        [nandiStoreId, meenakshiId],
+      );
+      await tx.query(
+        `INSERT INTO order_items (order_id, product_id, product_name, variant, qty, unit_price)
+         VALUES ($1, $2, 'Sona Masoori Raw Rice (Aged)', $3, 1, 340),
+                ($1, $4, 'Unpolished Toor Dal', $5, 1, 155),
+                ($1, $6, 'Farm Fresh A2 Hallikar Milk', $7, 1, 30)`,
+        [order6Res.rows[0].id, rice.id, rice.variant, dal.id, dal.variant, milk.id, milk.variant],
+      );
+      await tx.query(
+        `INSERT INTO loyalty_ledger (customer_id, order_id, points_delta, kind, description)
+         VALUES ($1, $2, 10, 'EARNED', 'Completed Order LL-1004 (₹525 — 10 Loyalty Coins)')`,
+        [meenakshiId, order6Res.rows[0].id],
+      );
+
+      // Loyalty rewards catalog (1 Loyalty Coin = ₹1)
       await tx.query(
         `INSERT INTO loyalty_rewards (title, description, points_cost, discount_value)
          VALUES
-           ('₹25 Neighbourhood Voucher', 'Instant ₹25 off at any participating T. Nagar shop', 50, 25),
-           ('Free Local Delivery Pass', 'Waive local doorstep delivery fees on your next 3 orders', 120, 60),
-           ('₹100 Artisan Basket Credit', 'Redeem ₹100 towards groceries, spices, or handloom goods', 200, 100)`,
+           ('₹25 Neighbourhood Voucher', 'Redeem 25 Loyalty Coins for ₹25 off at any Bangalore City or Rural shop (1 Coin = ₹1)', 25, 25),
+           ('₹60 Local Delivery Pass', 'Redeem 60 Loyalty Coins for ₹60 delivery fee waiver across Bengaluru', 60, 60),
+           ('₹100 Artisan Basket Credit', 'Redeem 100 Loyalty Coins for ₹100 towards groceries, spices, or handloom goods', 100, 100)`,
       );
 
       // Sample FIND IT FOR ME request + retailer quote
       const reqRes = await tx.query<{ id: string }>(
         `INSERT INTO requests (customer_id, item_name, category, locality, notes, status)
-         VALUES ($1, 'Salem Idli Rice 10kg Bag', 'Grocery', 'T. Nagar, Chennai', 'Need aged batch for weekend function', 'Open')
+         VALUES ($1, 'Aged Idli Rice 10kg Bag', 'Grocery', 'Indiranagar, Bangalore City', 'Need aged batch for weekend function', 'Open')
          RETURNING id`,
         [karthikId],
       );
-      const kovaiStoreId = storeIdByName.get('Kovai Spices & Millets')!;
+      const hoskoteStoreId = storeIdByName.get('Hoskote Millets & Spices')!;
       await tx.query(
         `INSERT INTO request_replies (request_id, store_id, quoted_price, available_qty, message)
-         VALUES ($1, $2, 590.00, 9, 'Aged 12-month Salem batch available right now — can hold for pickup!')`,
-        [reqRes.rows[0].id, kovaiStoreId],
+         VALUES ($1, $2, 590.00, 9, 'Aged 12-month batch available right now in Hoskote — ready for pickup or city dispatch!')`,
+        [reqRes.rows[0].id, hoskoteStoreId],
+      );
+
+      // Seed bilateral feedback from both customer and retailer ends
+      await tx.query(
+        `INSERT INTO feedback (profile_id, role, rating, category, region, comment)
+         VALUES
+           ($1, 'customer', 5, 'Checkout & Payments', 'Bangalore City', 'UPI payment and instant stock reservation at Nandi Provisions in Indiranagar worked effortlessly.'),
+           ($2, 'customer', 5, 'Regional Coverage', 'Bengaluru Rural', 'Wonderful to see Devanahalli and Hoskote shops listed with live stock alongside Bangalore City stores.'),
+           ($3, 'retailer', 5, 'Demand Prediction', 'Bangalore City', 'Next-month order prediction highlighted low oil and filter coffee stock ahead of the weekend rush.')`,
+        [karthikId, meenakshiId, muruganOwnerId],
       );
 
       return {
         stores: DEMO_STORES.length,
         products: DEMO_PRODUCTS.length,
-        orders: 3,
+        orders: 6,
       };
     });
   }

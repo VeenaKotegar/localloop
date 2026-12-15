@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api, getSavedToken, setSavedToken } from './api/client';
+import { ChatbotWidget } from './components/ChatbotWidget';
 import { CustomerDashboard } from './pages/CustomerDashboard';
 import { LandingPage } from './pages/LandingPage';
 import { RetailerDashboard } from './pages/RetailerDashboard';
@@ -69,24 +70,35 @@ export function App() {
 
   if (!user) {
     return (
-      <LandingPage
-        summary={summary}
-        onAuthenticated={handleAuthenticated}
-        onDemoReset={handleDemoReset}
-      />
+      <>
+        <LandingPage
+          summary={summary}
+          onAuthenticated={handleAuthenticated}
+          onDemoReset={handleDemoReset}
+        />
+        <ChatbotWidget user={null} />
+      </>
     );
   }
 
   if (user.role === 'retailer') {
-    return <RetailerDashboard user={user} onLogout={handleLogout} />;
+    return (
+      <>
+        <RetailerDashboard user={user} onLogout={handleLogout} />
+        <ChatbotWidget user={user} />
+      </>
+    );
   }
 
   return (
-    <CustomerDashboard
-      user={user}
-      summary={summary}
-      onLogout={handleLogout}
-    />
+    <>
+      <CustomerDashboard
+        user={user}
+        summary={summary}
+        onLogout={handleLogout}
+      />
+      <ChatbotWidget user={user} />
+    </>
   );
 }
 

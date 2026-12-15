@@ -1,0 +1,233 @@
+import { useState, type FormEvent } from 'react';
+import { MessageSquarePlus, Star, CheckCircle2 } from 'lucide-react';
+import { api, ApiError } from '../api/client';
+import type { FeedbackCategory, FeedbackOverview, UserRole } from '../types';
+
+const FEEDBACK_CATEGORIES: readonly FeedbackCategory[] = [
+  'Shopping Experience',
+  'Delivery & Pickup',
+  'Payment Gateway',
+  'Retailer Tools',
+  'Loyalty & Coins',
+  'Chatbot & App',
+  'Other',
+];
+
+interface FeedbackSectionProps {
+  role: UserRole;
+  overview: FeedbackOverview | null;
+  onUpdated: (next: FeedbackOverview) => void;
+}
+
+export function FeedbackSection({
+  role,
+  overview,
+  onUpdated,
+}: FeedbackSectionProps) {
+  const [rating, setRating] = useState(5);
+  const [category, setCategory] = useState<FeedbackCategory>(
+    role === 'retailer' ? 'Retailer Tools' : 'Shopping Experience',
+  );
+  const [comment, setComment] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [success, setSuccess] = useState<string | null>(null);
+
+  async function handleSubmit(e: FormEvent) {
+    e.preventDefault();
+    setError(null);
+    setSuccess(null);
+    setBusy(true);
+    try {
+      const updated = await api.submitFeedback({
+        rating,
+        category,
+        comment: comment.trim(),
+      });
+      onUpdated(updated);
+      setComment('');
+      setSuccess('Thank you! Your feedback has been saved to LOCALLOOP.');
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Unable to submit feedback');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+      <div className="lg:col-span-5 bg-surface-container-lowest border border-outline-variant rounded-2xl p-6 shadow-sm">
+        <div className="flex items-center gap-2.5 mb-2">
+          <div className="w-9 h-9 rounded-xl bg-secondary-container text-primary-container flex items-center justify-center">
+            <MessageSquarePlus className="w-5 h-5" />
+          </div>
+          <div>
+            <h3 className="font-headline font-bold text-lg text-on-surface">
+              {role === 'retailer' ? 'Retailer Feedback Form' : 'Customer Feedback Form'}
+            </h3>
+            <p className="text-xs text-on-surface-variant">
+              Rate your experience across Bangalore City &amp; Bengaluru Rural
+            </p>
+          </div>
+        </div>
+
+        <form onSubmit={handleSubmit} className="mt-5 space-y-4">
+          {error && (
+            <div className="p-3 rounded-xl bg-error-container text-on-error-container text-xs font-medium">
+              {error}
+            </div>
+          )}
+          {success && (
+            <div className="p-3 rounded-xl bg-secondary-container text-on-secondary-fixed text-xs font-semibold flex items-center gap-2">
+              <CheckCircle2 className="w-4 h-4 shrink-0" />
+              <span>{success}</span>
+            </div>
+          )}
+
+          <div>
+            <label className="block text-xs font-semibold text-on-surface-variant mb-2">
+              Rating ({rating} / 5)
+            </label>
+            <div className="flex items-center gap-2">
+              {[1, 2, 3, 4, 5].map((value) => (
+                <button
+                  key={value}
+                  type="button"
+                  onClick={() => setRating(value)}
+                  aria-label={`Rate ${value} stars`}
+                  className={`p-2 rounded-xl border transition-colors ${
+                    value <= rating
+                      ? 'bg-amber/15 border-amber text-amber'
+                      : 'bg-surface border-outline-variant text-on-surface-variant hover:bg-surface-container'
+                  }`}
+                >
+                  <Star
+                    className={`w-5 h-5 ${value <= rating ? 'fill-amber text-amber' : ''}`}
+                  />
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-on-surface-variant mb-1">
+              Feedback Area
+            </label>
+            <select
+              value={category}
+              onChange={(e) => setCategory(e.target.value as FeedbackCategory)}
+              className="w-full px-3.5 py-2.5 rounded-xl border border-outline-variant bg-surface text-sm focus:outline-none focus:ring-2 focus:ring-primary-container"
+            >
+              {FEEDBACK_CATEGORIES.map((c) => (
+                <option key={c} value={c}>
+                  {c}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-on-surface-variant mb-1">
+              Comments / Suggestions
+            </label>
+            <textarea
+              required
+              minLength={5}
+              rows={4}
+              value={comment}
+              onChange={(e) => setComment(e.target.value)}
+              placeholder={
+                role === 'retailer'
+                  ? 'Share thoughts on next-month order predictions, stock management, or payouts...'
+                  : 'Share thoughts on store availability, payment options, delivery, or loyalty coins...'
+              }
+              className="w-full px-3.5 py-2.5 rounded-xl border border-outline-variant bg-surface text-sm focus:outline-none focus:ring-2 focus:ring-primary-container"
+            />
+          </div>
+
+          <button
+            type="submit"
+            disabled={busy}
+            className="w-full py-3 rounded-xl bg-primary-container hover:bg-primary text-on-primary font-headline font-bold text-sm transition-colors disabled:opacity-60"
+          >
+            {busy ? 'Submitting...' : 'Submit Feedback'}
+          </button>
+        </form>
+      </div>
+
+      <div className="lg:col-span-7 space-y-4">
+        <div className="grid grid-cols-2 gap-4">
+          <div className="bg-surface-container-lowest border border-outline-variant rounded-2xl p-5 shadow-sm">
+            <p className="text-xs font-semibold text-on-surface-variant">
+              Platform Rating
+            </p>
+            <div className="mt-1 flex items-center gap-2">
+              <span className="font-headline text-3xl font-extrabold text-primary-container tabular-nums">
+                {overview ? overview.averageRating.toFixed(1) : '5.0'}
+              </span>
+              <Star className="w-5 h-5 fill-amber text-amber" />
+            </div>
+          </div>
+          <div className="bg-surface-container-lowest border border-outline-variant rounded-2xl p-5 shadow-sm">
+            <p className="text-xs font-semibold text-on-surface-variant">
+              Verified Reviews
+            </p>
+            <p className="mt-1 font-headline text-3xl font-extrabold text-on-surface tabular-nums">
+              {overview?.totalCount ?? 0}
+            </p>
+          </div>
+        </div>
+
+        <div className="bg-surface-container-lowest border border-outline-variant rounded-2xl p-6 shadow-sm">
+          <h4 className="font-headline font-bold text-base text-on-surface mb-4">
+            Community Pulse (Customers &amp; Shop Owners)
+          </h4>
+          {!overview || overview.recentFeedback.length === 0 ? (
+            <p className="text-sm text-on-surface-variant">
+              No feedback submitted yet. Be the first to share your experience!
+            </p>
+          ) : (
+            <div className="space-y-3 max-h-[26rem] overflow-y-auto pr-1">
+              {overview.recentFeedback.map((entry) => (
+                <div
+                  key={entry.id}
+                  className="p-4 rounded-xl border border-outline-variant bg-surface-container-low/60"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+                    <div className="flex items-center gap-2">
+                      <span className="font-semibold text-sm text-on-surface">
+                        {entry.authorName}
+                      </span>
+                      <span
+                        className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${
+                          entry.role === 'retailer'
+                            ? 'bg-tertiary-fixed text-tertiary'
+                            : 'bg-secondary-container text-primary-container'
+                        }`}
+                      >
+                        {entry.role === 'retailer' ? 'Shop Owner' : 'Customer'}
+                      </span>
+                      <span className="px-2 py-0.5 rounded-full bg-surface-container text-[11px] text-on-surface-variant">
+                        {entry.region}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-1 text-xs font-bold text-amber tabular-nums">
+                      <Star className="w-3.5 h-3.5 fill-amber text-amber" />
+                      <span>{entry.rating}.0</span>
+                    </div>
+                  </div>
+                  <p className="text-[11px] font-semibold text-primary-container mb-1">
+                    {entry.category}
+                  </p>
+                  <p className="text-xs text-on-surface-variant leading-relaxed">
+                    {entry.comment}
+                  </p>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -10,8 +10,11 @@ export class StoresController {
   constructor(private readonly storesService: StoresService) {}
 
   @Get()
-  listStores(@Query('category') category?: string): Promise<StoreSummaryView[]> {
-    return this.storesService.listStores(category);
+  listStores(
+    @Query('category') category?: string,
+    @Query('region') region?: string,
+  ): Promise<StoreSummaryView[]> {
+    return this.storesService.listStores(category, region);
   }
 
   @Get('summary')

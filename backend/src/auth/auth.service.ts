@@ -7,7 +7,7 @@ import {
 import { JwtService } from '@nestjs/jwt';
 import { DatabaseService } from '../database/database.service';
 import { hashPin, verifyPin } from '../common/password.util';
-import type { AuthUser, UserRole } from '../common/types';
+import type { AuthUser, Region, UserRole } from '../common/types';
 import { LoginDto, RegisterCustomerDto, RegisterRetailerDto } from './auth.dto';
 
 interface ProfileRow extends Record<string, unknown> {
@@ -17,6 +17,7 @@ interface ProfileRow extends Record<string, unknown> {
   phone: string;
   pincode: string;
   locality: string;
+  region: Region;
   pin_hash: string;
   store_id: string | null;
   store_name: string | null;
@@ -42,6 +43,7 @@ export class AuthService {
       phone: row.phone,
       pincode: row.pincode,
       locality: row.locality,
+      region: row.region ?? 'Bangalore City',
       storeId: row.store_id ?? undefined,
       storeName: row.store_name ?? undefined,
     };
@@ -63,11 +65,12 @@ export class AuthService {
     }
 
     const pinHash = hashPin(dto.pin);
+    const region: Region = dto.region ?? 'Bangalore City';
     const inserted = await this.db.query<ProfileRow>(
-      `INSERT INTO profiles (role, name, phone, pincode, locality, pin_hash)
-       VALUES ('customer', $1, $2, $3, $4, $5)
-       RETURNING id, role, name, phone, pincode, locality, pin_hash, NULL::text AS store_id, NULL::text AS store_name`,
-      [dto.name.trim(), dto.phone, dto.pincode, dto.locality.trim(), pinHash],
+      `INSERT INTO profiles (role, name, phone, pincode, locality, region, pin_hash)
+       VALUES ('customer', $1, $2, $3, $4, $5, $6)
+       RETURNING id, role, name, phone, pincode, locality, region, pin_hash, NULL::text AS store_id, NULL::text AS store_name`,
+      [dto.name.trim(), dto.phone, dto.pincode, dto.locality.trim(), region, pinHash],
     );
 
     return this.signResponse(inserted.rows[0]);
@@ -83,6 +86,7 @@ export class AuthService {
     }
 
     const pinHash = hashPin(dto.pin);
+    const region: Region = dto.region ?? 'Bangalore City';
 
     const row = await this.db.transaction(async (tx) => {
       const profileRes = await tx.query<{
@@ -92,24 +96,26 @@ export class AuthService {
         phone: string;
         pincode: string;
         locality: string;
+        region: Region;
         pin_hash: string;
       }>(
-        `INSERT INTO profiles (role, name, phone, pincode, locality, pin_hash)
-         VALUES ('retailer', $1, $2, $3, $4, $5)
-         RETURNING id, role, name, phone, pincode, locality, pin_hash`,
-        [dto.name.trim(), dto.phone, dto.pincode, dto.locality.trim(), pinHash],
+        `INSERT INTO profiles (role, name, phone, pincode, locality, region, pin_hash)
+         VALUES ('retailer', $1, $2, $3, $4, $5, $6)
+         RETURNING id, role, name, phone, pincode, locality, region, pin_hash`,
+        [dto.name.trim(), dto.phone, dto.pincode, dto.locality.trim(), region, pinHash],
       );
       const profile = profileRes.rows[0];
 
       const storeRes = await tx.query<{ id: string; name: string }>(
-        `INSERT INTO stores (owner_id, name, category, locality, pincode, distance_km, phone, offer)
-         VALUES ($1, $2, $3, $4, $5, 0.50, $6, $7)
+        `INSERT INTO stores (owner_id, name, category, locality, region, pincode, distance_km, phone, offer)
+         VALUES ($1, $2, $3, $4, $5, $6, 0.50, $7, $8)
          RETURNING id, name`,
         [
           profile.id,
           dto.storeName.trim(),
           dto.storeCategory,
           dto.locality.trim(),
+          region,
           dto.pincode,
           dto.phone,
           dto.offer?.trim() || null,
@@ -130,7 +136,7 @@ export class AuthService {
 
   async login(dto: LoginDto): Promise<AuthResponse> {
     const res = await this.db.query<ProfileRow>(
-      `SELECT p.id, p.role, p.name, p.phone, p.pincode, p.locality, p.pin_hash,
+      `SELECT p.id, p.role, p.name, p.phone, p.pincode, p.locality, p.region, p.pin_hash,
               s.id::text AS store_id, s.name AS store_name
        FROM profiles p
        LEFT JOIN stores s ON s.owner_id = p.id
@@ -151,7 +157,7 @@ export class AuthService {
 
   async demoLogin(role: UserRole): Promise<AuthResponse> {
     const res = await this.db.query<ProfileRow>(
-      `SELECT p.id, p.role, p.name, p.phone, p.pincode, p.locality, p.pin_hash,
+      `SELECT p.id, p.role, p.name, p.phone, p.pincode, p.locality, p.region, p.pin_hash,
               s.id::text AS store_id, s.name AS store_name
        FROM profiles p
        LEFT JOIN stores s ON s.owner_id = p.id
@@ -169,7 +175,7 @@ export class AuthService {
 
   async getProfile(userId: string): Promise<AuthUser> {
     const res = await this.db.query<ProfileRow>(
-      `SELECT p.id, p.role, p.name, p.phone, p.pincode, p.locality, p.pin_hash,
+      `SELECT p.id, p.role, p.name, p.phone, p.pincode, p.locality, p.region, p.pin_hash,
               s.id::text AS store_id, s.name AS store_name
        FROM profiles p
        LEFT JOIN stores s ON s.owner_id = p.id

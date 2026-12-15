@@ -14,7 +14,10 @@ This guide documents the **LOCALLOOP** full-stack web application: how the **Nes
 | Frontend Web App | **React + TypeScript + Vite + Tailwind CSS** (`frontend/`) | Responsive Retailer & Customer dashboards generated from the Stitch **Eucalyptus & Sand** design system (`assets/7232453503348399679`) |
 | Database & Auth | **PostgreSQL / Supabase** (`supabase/migrations/001_localloop_schema.sql`) | Multi-device relational storage, Row Level Security (RLS), atomic PL/pgSQL stock reservation & order state transitions, optional Supabase Storage for product photos |
 | Design Source | **Google Stitch** (`projects/6047353098360636176`) | Landing page, Customer Marketplace, and Shop Owner Selling Assistant screens in nature-inspired Eucalyptus & Sand tokens |
-| Roles | Retailer (`retailer`) & Customer (`customer`) | Strictly separated dashboards and role-protected API routes |
+| Module | Backend & Database | Purpose |
+|---|---|---|
+| Chatbot | `chatbot/` (`POST /api/chatbot/message`) | Live-DB assistant for stock lookup, Bangalore City & Bengaluru Rural stores, Loyalty Coins, Payment Gateway & Retailer forecasts |
+| Feedback | `feedback/` (`GET/POST /api/feedback`) | Bilateral 1–5 star ratings & comments from both Customer and Retailer portals (`feedback` table) |
 
 ---
 
@@ -98,19 +101,23 @@ npm start
 │   │   ├── stores/              # Store listing, Store of the Day, offers, geolocation/locality distance
 │   │   ├── products/            # Product CRUD, low-stock threshold alerts, pricing & margin calculator, photo upload
 │   │   ├── cart/                # Persistent customer cart & split-by-store preview
-│   │   ├── orders/              # Atomic checkout split, Accept/Reject/Ready/Complete state machine
+│   │   ├── orders/              # Atomic checkout split, Payment Gateway, Loyalty Coin redemption, Prediction, State machine
 │   │   ├── requests/            # FIND IT FOR ME requests & retailer replies
-│   │   ├── loyalty/             # Loyalty Passport balance, ledger, reward catalog & redemption
-│   │   └── demo/                # Demo seed & idempotent RESET DEMO DATA endpoint
+│   │   ├── loyalty/             # Loyalty Coins ledger (₹50 = 1 Coin = ₹1; ₹15,000+ = +100 bonus) & rewards
+│   │   ├── feedback/            # Bilateral Customer & Retailer 1–5 star feedback endpoints
+│   │   ├── chatbot/             # Live-DB interactive assistant for shoppers & retailers
+│   │   └── demo/                # Demo seed (Bangalore City & Bengaluru Rural) & RESET DEMO DATA endpoint
 │   └── test/                    # Unit + PostgreSQL integration/e2e tests
 ├── frontend/                    # React + Vite + Tailwind web app (Stitch Eucalyptus & Sand UI)
 │   └── src/
 │       ├── api/                 # Typed REST client for NestJS API
-│       ├── components/          # Shared badges, navbar, modals, margin calculator
+│       ├── components/          # Shared badges, navbar, modals, ChatbotWidget, FeedbackSection
 │       └── pages/               # LandingPage, CustomerDashboard, RetailerDashboard
 ├── supabase/
 │   └── migrations/
-│       └── 001_localloop_schema.sql
+│       ├── 001_localloop_schema.sql
+│       ├── 002_supabase_rls_and_storage.sql
+│       └── 003_localloop_v2_features.sql
 ├── implement (1).md             # This implementation guide
 └── project_plan.md              # Complete project plan
 ```
@@ -271,7 +278,9 @@ create table loyalty_ledger (
 | Retailer **Accepts** (`Pending → Accepted`) | Validates retailer owns `order.store_id`; locks `products`; decrements `reserved -= qty`, decrements `stock -= qty`, increments `sales_count += qty`. |
 | Retailer **Rejects** (`Pending → Rejected`) or Customer **Cancels** (`Pending → Cancelled`) | Releases `reserved -= qty`. Cannot reject/cancel once already `Accepted` or `Completed`. |
 | Retailer marks **Ready** (`Accepted → Ready`) | Updates order status to `Ready` so customer knows pickup/delivery is packed. |
-| Retailer marks **Completed** (`Accepted/Ready → Completed`) | Sets `completed_at = now()`, calculates `FLOOR(total / 10)` loyalty points, inserts `EARNED` row into `loyalty_ledger` once (idempotent). |
+| Retailer marks **Completed** (`Accepted/Ready → Completed`) | Sets `completed_at = now()`, calculates progressive Loyalty Coins (`0` if `< ₹50`; `FLOOR(total / 50)` for `>= ₹50` plus `+100` bonus coins if a single order is `>= ₹15,000`), settles COD payments to `Paid`, and records `EARNED` row in `loyalty_ledger` once (idempotent). |
+| Payment Gateway & Loyalty Discount | Supports **Credit Card**, **Debit Card**, **UPI**, and **COD**. Customers can also redeem Loyalty Coins (`1 Coin = ₹1`) at checkout; cancelling or rejecting refunds payment status to `Refunded` and returns redeemed coins. |
+| Retailer Next-Month Prediction | `GET /api/orders/prediction` forecasts next-month order count (with min/max confidence range), projected revenue/profit, pickup ratio, top payment channel, and SKU restock quantities. |
 | Available stock reaches `0` | Customer UI displays **OUT OF STOCK** and disables the **+ Add to Cart** button; API rejects any add/checkout over available stock. |
 
 **Atomic PostgreSQL reservation guard (excerpt):**
@@ -301,24 +310,23 @@ end;
 $$;
 ```
 
-**Loyalty Passport rule:**
-- Earn `FLOOR(order_total / 10)` points (`₹10 = 1 pt`) strictly when an order transitions to `Completed`.
+**Loyalty Coins rule:**
+- Progressive earn: orders below `₹50` earn `0` coins; orders `>= ₹50` earn `FLOOR(order_total / 50)` coins (`₹50 = 1 Loyalty Coin`), plus a **`+100` Loyalty Coin bonus** when a single order is `>= ₹15,000` (e.g., `₹15,000` earns `300 + 100 = 400` coins).
+- Monetary value: **`1 Loyalty Coin = ₹1`** — redeemable directly as instant checkout discount or in Loyalty Passport (`25 Coins → ₹25 Neighbourhood Voucher`, `60 Coins → ₹60 Local Delivery Pass`, `100 Coins → ₹100 Artisan Basket Credit`).
 - Balance = `COALESCE(SUM(points_delta), 0)` from `loyalty_ledger`.
-- Customers redeem rewards from `loyalty_rewards` (e.g., `50 pts → ₹25 Neighbourhood Voucher`, `120 pts → Free Local Delivery Pass`, `200 pts → ₹100 Artisan Basket Credit`).
 
 ---
 
 ## 7. Demo Script (Faculty / Evaluator Presentation)
 
-1. Open LOCALLOOP Landing Page (`http://localhost:3000` or `http://localhost:5173`) → click **Demo Retailer Login (Sri Murugan Provisions)**.
+1. Open LOCALLOOP Landing Page (`http://localhost:3000` or `http://localhost:5173`) → click **Demo Retailer Login (Nandi Provisions)** (Bangalore City).
 2. Navigate to **Products** → click **+ ADD NEW PRODUCT** → enter item details (Cost Price, Selling Price, MRP, Stock, Threshold, and optional photo) → **SAVE PRODUCT**.
-3. Check **Pricing & Tools** to show live **Profit / Unit** and **Margin %** alongside **Stock Health** alerts.
+3. Check **Next Month Prediction** tab for forecasted order counts, revenue/profit, and SKU restock recommendations, plus **Feedback** to view/submit merchant feedback.
 4. Click **Logout** → click **Demo Customer Login**.
-5. On **Shop**, search for the new product (or check **Nearby Stock Radar**) → click **+ Add to Cart** (optionally add from a second store to show split cart).
-6. Proceed to **Checkout** → choose **Pickup** or **Delivery** → **Place Order** (check **My Orders** showing `Pending`).
-7. Click **Logout** → **Demo Retailer Login** → see the Terracotta Clay **New Pending Orders** banner → click **ACCEPT ORDER**, then **MARK AS READY**, then **MARK COMPLETED**.
-8. Click **Logout** → **Demo Customer Login** → **My Orders** shows `Completed` and **Loyalty Passport** reflects newly earned points; test **FIND IT FOR ME** or reward redemption.
-9. Return to Landing Page → click **Reset Demo Data** to restore clean seed state across the database.
+5. On **Shop**, filter by **Bangalore City** or **Bengaluru Rural**, add items to the Split-Store Cart → choose **UPI / Credit Card / Debit Card / COD** and toggle **Use Loyalty Coins (`1 Coin = ₹1`)** → place order.
+6. Click **Logout** → **Demo Retailer Login** → see the Terracotta Clay **New Pending Orders** banner → click **ACCEPT ORDER**, then **MARK AS READY**, then **MARK COMPLETED**.
+7. Click **Logout** → **Demo Customer Login** → **My Orders** shows `Completed` with Payment Reference, **Loyalty Coins** reflects newly earned coins, submit feedback in **Feedback**, and query the **LOCALLOOP Assistant** chatbot in the bottom-right corner.
+8. Return to Landing Page → click **Reset Demo Data** to restore clean seed state (`10` stores across Bangalore City & Bengaluru Rural, `21` products, `6` orders, `3` feedback entries).
 
 ---
 
@@ -341,8 +349,11 @@ Because the app already runs on NestJS + PostgreSQL SQL migrations:
 - [ ] **Stock lifecycle**: `Pending` increments `reserved`; `Reject` or `Cancel` decrements `reserved`; `Accept` decrements both `reserved` and `stock`.
 - [ ] **Multi-store split**: A 2-store cart creates 2 distinct `orders` rows with separate `order_code`s, visible only to their respective store owners.
 - [ ] **Duplicate submit protection**: Re-submitting the same `idempotency_key` returns the existing orders without double-reserving stock.
-- [ ] **Loyalty accuracy**: Points increment by `FLOOR(total / 10)` only once when an order becomes `Completed`, and reward redemption verifies sufficient balance atomically.
-- [ ] **Demo reset**: `POST /api/demo/reset` restores clean 10-store, 21-product, demo customer, and sample order state.
+- [x] **Loyalty Coins & Bonus**: `0` coins under `₹50`, `FLOOR(total / 50)` for `>= ₹50`, `+100` bonus on single orders `>= ₹15,000`, `1 Coin = ₹1` discount & reward redemption, and coin refund on cancellation/rejection.
+- [x] **Payment Gateway**: `Credit Card`, `Debit Card`, `UPI`, and `COD` validation, reference generation, and automatic `Refunded` state on cancellation.
+- [x] **Bengaluru Regions**: **Bangalore City** (`6` demo stores) and **Bengaluru Rural** (`4` demo stores) registration, shop/product/radar filters.
+- [x] **Prediction, Feedback & Chatbot**: Retailer **Next Month Order Prediction** (`GET /api/orders/prediction`), bidirectional Customer/Retailer **Feedback** (`GET/POST /api/feedback`), and live-DB **Chatbot** (`POST /api/chatbot/message`).
+- [x] **Demo reset**: `POST /api/demo/reset` restores clean 10-store, 21-product, 6-order, and sample feedback state.
 
 ---
 

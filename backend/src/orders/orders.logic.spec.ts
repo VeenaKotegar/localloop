@@ -1,11 +1,18 @@
 import { calculateOrderLoyaltyPoints } from './orders.service';
 
 describe('calculateOrderLoyaltyPoints', () => {
-  it('awards 1 point per ₹10 rounded down on completed orders', () => {
-    expect(calculateOrderLoyaltyPoints(1450)).toBe(145);
-    expect(calculateOrderLoyaltyPoints(359)).toBe(35);
-    expect(calculateOrderLoyaltyPoints(9.99)).toBe(0);
+  it('awards 0 coins below ₹50 and 1 coin per ₹50 spent (1 coin = ₹1)', () => {
+    expect(calculateOrderLoyaltyPoints(49.99)).toBe(0);
     expect(calculateOrderLoyaltyPoints(0)).toBe(0);
     expect(calculateOrderLoyaltyPoints(-50)).toBe(0);
+    expect(calculateOrderLoyaltyPoints(50)).toBe(1);
+    expect(calculateOrderLoyaltyPoints(540)).toBe(10);
+    expect(calculateOrderLoyaltyPoints(1450)).toBe(29);
+  });
+
+  it('awards +100 bonus Loyalty Coins when a single order is ₹15,000 or more', () => {
+    expect(calculateOrderLoyaltyPoints(14999)).toBe(299);
+    expect(calculateOrderLoyaltyPoints(15000)).toBe(400); // 300 base + 100 bonus
+    expect(calculateOrderLoyaltyPoints(20000)).toBe(500); // 400 base + 100 bonus
   });
 });

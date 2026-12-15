@@ -1,4 +1,5 @@
-import { IsBoolean, IsNumber, IsOptional, IsString, Max, Min } from 'class-validator';
+import { IsBoolean, IsIn, IsNumber, IsOptional, IsString, Max, Min } from 'class-validator';
+import type { Region } from '../common/types';
 
 export class UpdateStoreDto {
   @IsOptional()
@@ -8,6 +9,10 @@ export class UpdateStoreDto {
   @IsOptional()
   @IsString()
   locality?: string;
+
+  @IsOptional()
+  @IsIn(['Bangalore City', 'Bengaluru Rural'])
+  region?: Region;
 
   @IsOptional()
   @IsString()

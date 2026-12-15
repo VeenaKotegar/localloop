@@ -34,12 +34,14 @@ export class ProductsController {
   listPublic(
     @Query('search') search?: string,
     @Query('category') category?: string,
+    @Query('region') region?: string,
     @Query('storeId') storeId?: string,
     @Query('inStockOnly') inStockOnly?: string,
   ): Promise<ProductView[]> {
     return this.productsService.listPublicProducts({
       search,
       category,
+      region,
       storeId,
       inStockOnly: inStockOnly === 'true',
     });
@@ -49,8 +51,9 @@ export class ProductsController {
   radar(
     @Query('search') search?: string,
     @Query('category') category?: string,
+    @Query('region') region?: string,
   ): Promise<ProductView[]> {
-    return this.productsService.nearbyRadar(search, category);
+    return this.productsService.nearbyRadar(search, category, region);
   }
 
   @Get('mine')

@@ -1,5 +1,20 @@
 export type UserRole = 'retailer' | 'customer';
 
+export type Region = 'Bangalore City' | 'Bengaluru Rural';
+
+export type PaymentMethod = 'Credit Card' | 'Debit Card' | 'COD' | 'UPI';
+
+export type PaymentStatus = 'Pending' | 'Paid' | 'Refunded';
+
+export type FeedbackCategory =
+  | 'Shopping Experience'
+  | 'Delivery & Pickup'
+  | 'Payment Gateway'
+  | 'Retailer Tools'
+  | 'Loyalty & Coins'
+  | 'Chatbot & App'
+  | 'Other';
+
 export type StoreCategory =
   | 'Grocery'
   | 'Pharma'
@@ -27,6 +42,7 @@ export interface AuthUser {
   phone: string;
   pincode: string;
   locality: string;
+  region?: Region;
   storeId?: string;
   storeName?: string;
 }
@@ -41,6 +57,7 @@ export interface StoreSummary {
   name: string;
   category: StoreCategory;
   locality: string;
+  region: Region;
   pincode: string;
   distanceKm: number;
   phone: string | null;
@@ -53,6 +70,8 @@ export interface StoreSummary {
 export interface MarketplaceSummary {
   liveShopsCount: number;
   availableItemsCount: number;
+  bangaloreCityShops: number;
+  bengaluruRuralShops: number;
   featuredLocality: string;
   storeOfTheDay: StoreSummary | null;
 }
@@ -62,6 +81,7 @@ export interface Product {
   storeId: string;
   storeName: string;
   storeLocality: string;
+  storeRegion: Region;
   storePincode: string;
   distanceKm: number;
   storeOffer: string | null;
@@ -159,8 +179,13 @@ export interface Order {
   customerName: string;
   customerPhone: string;
   total: number;
+  discountAmount: number;
+  coinsRedeemed: number;
   mode: OrderMode;
   address: string;
+  paymentMethod: PaymentMethod;
+  paymentStatus: PaymentStatus;
+  paymentReference: string | null;
   status: OrderStatus;
   rejectionReason: string | null;
   pointsEarned: number;
@@ -168,6 +193,79 @@ export interface Order {
   updatedAt: string;
   completedAt: string | null;
   items: OrderLineItem[];
+}
+
+export interface PaymentDetailsInput {
+  cardLast4?: string;
+  cardHolder?: string;
+  expiry?: string;
+  upiId?: string;
+}
+
+export interface SkuDemandForecast {
+  productId: string;
+  productName: string;
+  variant: string;
+  category: string;
+  currentAvailable: number;
+  historicalSales: number;
+  predictedNextMonthQty: number;
+  recommendedRestockQty: number;
+  projectedRevenue: number;
+  urgency: 'Restock Now' | 'Monitor' | 'Healthy';
+}
+
+export interface NextMonthPrediction {
+  storeName: string;
+  basedOnOrdersCount: number;
+  historicalUnitsSold: number;
+  predictedNextMonthOrders: number;
+  confidenceMinOrders: number;
+  confidenceMaxOrders: number;
+  predictedNextMonthRevenue: number;
+  predictedNextMonthProfit: number;
+  growthTrendPercent: number;
+  pickupSharePercent: number;
+  topPaymentMethod: PaymentMethod;
+  skuForecasts: SkuDemandForecast[];
+}
+
+export interface FeedbackEntry {
+  id: string;
+  authorName: string;
+  role: UserRole;
+  rating: number;
+  category: string;
+  region: Region;
+  comment: string;
+  createdAt: string;
+}
+
+export interface FeedbackOverview {
+  averageRating: number;
+  totalCount: number;
+  myFeedback: FeedbackEntry[];
+  recentFeedback: FeedbackEntry[];
+}
+
+export interface ChatbotSuggestion {
+  label: string;
+  query: string;
+}
+
+export interface ChatbotProductMatch {
+  id: string;
+  name: string;
+  storeName: string;
+  storeRegion: Region;
+  price: number;
+  stock: number;
+}
+
+export interface ChatbotResponse {
+  reply: string;
+  suggestions: ChatbotSuggestion[];
+  matchedProducts: ChatbotProductMatch[];
 }
 
 export interface RetailerOrdersSummary {

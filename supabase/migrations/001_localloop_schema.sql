@@ -1,4 +1,4 @@
--- LOCALLOOP PostgreSQL Schema (v1)
+-- LOCALLOOP PostgreSQL Schema (v2)
 -- Compatible with Supabase PostgreSQL 15+ and standard PostgreSQL 16+ (uses built-in gen_random_uuid())
 
 create table if not exists profiles (
@@ -9,6 +9,7 @@ create table if not exists profiles (
   phone text not null unique,
   pincode text not null,
   locality text not null,
+  region text not null default 'Bangalore City' check (region in ('Bangalore City', 'Bengaluru Rural')),
   pin_hash text not null,
   is_demo boolean not null default false,
   created_at timestamptz not null default now()
@@ -22,6 +23,7 @@ create table if not exists stores (
   name text not null,
   category text not null check (category in ('Grocery', 'Pharma', 'Hardware', 'Clothing', 'Electronics', 'Other')),
   locality text not null,
+  region text not null default 'Bangalore City' check (region in ('Bangalore City', 'Bengaluru Rural')),
   pincode text not null,
   distance_km numeric(5,2) not null default 0.50 check (distance_km >= 0),
   lat numeric(9,6),
@@ -31,6 +33,8 @@ create table if not exists stores (
   is_store_of_day boolean not null default false,
   created_at timestamptz not null default now()
 );
+
+create index if not exists idx_stores_region on stores(region);
 
 create table if not exists products (
   id uuid primary key default gen_random_uuid(),
@@ -73,8 +77,15 @@ create table if not exists orders (
   store_id uuid not null references stores(id),
   customer_id uuid not null references profiles(id),
   total numeric(10,2) not null check (total >= 0),
+  discount_amount numeric(10,2) not null default 0 check (discount_amount >= 0),
+  coins_redeemed int not null default 0 check (coins_redeemed >= 0),
   mode text not null check (mode in ('Pickup', 'Delivery')),
   address text not null default '',
+  payment_method text not null default 'COD'
+    check (payment_method in ('Credit Card', 'Debit Card', 'COD', 'UPI')),
+  payment_status text not null default 'Pending'
+    check (payment_status in ('Pending', 'Paid', 'Refunded')),
+  payment_reference text,
   status text not null default 'Pending'
     check (status in ('Pending', 'Accepted', 'Rejected', 'Ready', 'Completed', 'Cancelled')),
   rejection_reason text,
@@ -152,6 +163,19 @@ create table if not exists loyalty_ledger (
 create index if not exists idx_loyalty_customer on loyalty_ledger(customer_id, created_at desc);
 create index if not exists idx_loyalty_order on loyalty_ledger(order_id);
 create index if not exists idx_loyalty_reward on loyalty_ledger(reward_id);
+
+create table if not exists feedback (
+  id uuid primary key default gen_random_uuid(),
+  profile_id uuid not null references profiles(id) on delete cascade,
+  role text not null check (role in ('customer', 'retailer')),
+  rating int not null check (rating between 1 and 5),
+  category text not null,
+  region text not null default 'Bangalore City',
+  comment text not null,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists idx_feedback_profile on feedback(profile_id, created_at desc);
 
 -- Atomic stock reservation guard (prevents overselling and negative quantity abuse)
 create or replace function reserve_product_stock(p_product_id uuid, p_qty int)

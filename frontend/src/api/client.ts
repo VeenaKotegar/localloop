@@ -2,13 +2,20 @@ import type {
   AuthResponse,
   AuthUser,
   CartSummary,
+  ChatbotResponse,
+  FeedbackCategory,
+  FeedbackOverview,
   FindRequest,
   LoyaltyPassport,
   MarketplaceSummary,
+  NextMonthPrediction,
   Order,
   OrderMode,
+  PaymentDetailsInput,
+  PaymentMethod,
   Product,
   RedeemResult,
+  Region,
   RetailerInventoryOverview,
   RetailerOrdersSummary,
   RetailerProduct,
@@ -93,12 +100,13 @@ async function requestJson<T>(
 
 export const api = {
   getSummary: () => requestJson<MarketplaceSummary>('/api/stores/summary'),
-  listStores: (category?: string) =>
-    requestJson<StoreSummary[]>(
-      category && category !== 'All'
-        ? `/api/stores?category=${encodeURIComponent(category)}`
-        : '/api/stores',
-    ),
+  listStores: (category?: string, region?: Region | 'All') => {
+    const query = new URLSearchParams();
+    if (category && category !== 'All') query.set('category', category);
+    if (region && region !== 'All') query.set('region', region);
+    const qs = query.toString();
+    return requestJson<StoreSummary[]>(qs ? `/api/stores?${qs}` : '/api/stores');
+  },
   updateMyStore: (data: {
     name?: string;
     locality?: string;
@@ -122,6 +130,7 @@ export const api = {
     phone: string;
     pincode: string;
     locality: string;
+    region?: Region;
     pin: string;
   }) =>
     requestJson<AuthResponse>('/api/auth/register/customer', {
@@ -133,6 +142,7 @@ export const api = {
     phone: string;
     pincode: string;
     locality: string;
+    region?: Region;
     pin: string;
     storeName: string;
     storeCategory: StoreCategory;
@@ -147,6 +157,7 @@ export const api = {
   listProducts: (params?: {
     search?: string;
     category?: string;
+    region?: Region | 'All';
     storeId?: string;
     inStockOnly?: boolean;
   }) => {
@@ -155,15 +166,19 @@ export const api = {
     if (params?.category && params.category !== 'All') {
       query.set('category', params.category);
     }
+    if (params?.region && params.region !== 'All') {
+      query.set('region', params.region);
+    }
     if (params?.storeId) query.set('storeId', params.storeId);
     if (params?.inStockOnly) query.set('inStockOnly', 'true');
     const qs = query.toString();
     return requestJson<Product[]>(qs ? `/api/products?${qs}` : '/api/products');
   },
-  getRadar: (search?: string, category?: string) => {
+  getRadar: (search?: string, category?: string, region?: Region | 'All') => {
     const query = new URLSearchParams();
     if (search) query.set('search', search);
     if (category && category !== 'All') query.set('category', category);
+    if (region && region !== 'All') query.set('region', region);
     const qs = query.toString();
     return requestJson<Product[]>(
       qs ? `/api/products/radar?${qs}` : '/api/products/radar',
@@ -242,6 +257,9 @@ export const api = {
 
   checkout: (payload: {
     mode: OrderMode;
+    paymentMethod?: PaymentMethod;
+    paymentDetails?: PaymentDetailsInput;
+    coinsToUse?: number;
     address?: string;
     idempotencyKey: string;
   }) =>
@@ -252,6 +270,8 @@ export const api = {
   getCustomerOrders: () => requestJson<Order[]>('/api/orders/customer'),
   getRetailerOrders: () =>
     requestJson<RetailerOrdersSummary>('/api/orders/retailer'),
+  getRetailerPrediction: () =>
+    requestJson<NextMonthPrediction>('/api/orders/prediction'),
   updateOrderStatus: (
     orderId: string,
     status: 'Accepted' | 'Rejected' | 'Ready' | 'Completed' | 'Cancelled',
@@ -291,6 +311,23 @@ export const api = {
     requestJson<RedeemResult>('/api/loyalty/redeem', {
       method: 'POST',
       body: JSON.stringify({ rewardId }),
+    }),
+
+  getFeedback: () => requestJson<FeedbackOverview>('/api/feedback'),
+  submitFeedback: (payload: {
+    rating: number;
+    category: FeedbackCategory;
+    comment: string;
+  }) =>
+    requestJson<FeedbackOverview>('/api/feedback', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  askChatbot: (payload: { message: string; region?: Region | 'All' }) =>
+    requestJson<ChatbotResponse>('/api/chatbot/message', {
+      method: 'POST',
+      body: JSON.stringify(payload),
     }),
 
   resetDemo: () =>

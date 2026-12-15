@@ -59,8 +59,10 @@ export function LandingPage({
   }
 
   const shopsLive = summary?.liveShopsCount ?? 10;
-  const itemsLive = summary?.availableItemsCount ?? 20;
-  const locality = summary?.featuredLocality ?? 'T. Nagar, Chennai';
+  const cityShops = summary?.bangaloreCityShops ?? 6;
+  const ruralShops = summary?.bengaluruRuralShops ?? 4;
+  const itemsLive = summary?.availableItemsCount ?? 21;
+  const locality = summary?.featuredLocality ?? 'Indiranagar, Bangalore City';
 
   return (
     <div className="min-h-screen flex flex-col bg-surface text-on-surface">
@@ -74,7 +76,7 @@ export function LandingPage({
             <span>{locality}</span>
             <span className="text-outline-variant">•</span>
             <span className="text-on-surface font-semibold tabular-nums">
-              {shopsLive} Local Shops Live
+              {shopsLive} Local Shops ({cityShops} City • {ruralShops} Rural)
             </span>
             <span className="text-outline-variant">•</span>
             <span className="tabular-nums">{itemsLive} Items Ready</span>
@@ -106,7 +108,7 @@ export function LandingPage({
         <section className="text-center max-w-3xl mx-auto mb-10 md:mb-12">
           <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-secondary-container/80 border border-secondary-fixed-dim text-on-secondary-fixed-variant text-xs font-semibold mb-5">
             <span className="w-2 h-2 rounded-full bg-tertiary-container" />
-            <span>Local Shops • Grocery • Pharma • Hardware • Clothing • Electronics</span>
+            <span>Bangalore City &amp; Bengaluru Rural • Grocery • Pharma • Hardware • Clothing • Electronics</span>
           </div>
           <h1 className="font-headline text-4xl sm:text-5xl lg:text-[3.25rem] font-extrabold text-on-surface tracking-tight leading-[1.12] mb-4">
             Your Neighbourhood,{' '}
@@ -141,15 +143,15 @@ export function LandingPage({
               <ul className="space-y-2.5 text-sm text-on-surface mb-7">
                 <li className="flex items-center gap-2.5">
                   <CheckCircle2 className="w-4 h-4 text-secondary-deep shrink-0" />
-                  <span>Browse real-time shelf stock &amp; Nearby Stock Radar</span>
+                  <span>Filter Bangalore City &amp; Bengaluru Rural real-time shelves</span>
                 </li>
                 <li className="flex items-center gap-2.5">
                   <CheckCircle2 className="w-4 h-4 text-secondary-deep shrink-0" />
-                  <span>Split cart seamlessly across multiple local shops</span>
+                  <span>Pay via Credit Card, Debit Card, UPI, or Cash on Delivery</span>
                 </li>
                 <li className="flex items-center gap-2.5">
                   <CheckCircle2 className="w-4 h-4 text-secondary-deep shrink-0" />
-                  <span>Earn Loyalty Passport points on every completed order</span>
+                  <span>Earn Loyalty Coins (₹50 = 1 Coin = ₹1; ₹15,000+ gives +100 Bonus)</span>
                 </li>
               </ul>
             </div>
@@ -197,7 +199,7 @@ export function LandingPage({
               <ul className="space-y-2.5 text-sm text-on-surface mb-7">
                 <li className="flex items-center gap-2.5">
                   <CheckCircle2 className="w-4 h-4 text-tertiary-container shrink-0" />
-                  <span>Manage shelf stock &amp; low-stock alerts in seconds</span>
+                  <span>Order Prediction for Next Month &amp; SKU restock planner</span>
                 </li>
                 <li className="flex items-center gap-2.5">
                   <CheckCircle2 className="w-4 h-4 text-tertiary-container shrink-0" />
@@ -205,7 +207,7 @@ export function LandingPage({
                 </li>
                 <li className="flex items-center gap-2.5">
                   <CheckCircle2 className="w-4 h-4 text-tertiary-container shrink-0" />
-                  <span>Instant order inbox for counter pickup &amp; local delivery</span>
+                  <span>Customer &amp; Retailer feedback channel + AI store assistant</span>
                 </li>
               </ul>
             </div>
@@ -220,7 +222,7 @@ export function LandingPage({
                 <span>
                   {busyAction === 'retailer'
                     ? 'Signing in...'
-                    : 'Demo Retailer Login (Sri Murugan Provisions)'}
+                    : 'Demo Retailer Login (Nandi Provisions)'}
                 </span>
               </button>
               <button
@@ -270,11 +272,11 @@ export function LandingPage({
             </div>
             <div>
               <p className="font-headline font-bold text-sm text-on-surface">
-                3. Pickup or Local Delivery +{' '}
-                <span className="text-tertiary">Loyalty Points</span>
+                3. Flexible Payments +{' '}
+                <span className="text-tertiary">Loyalty Coins</span>
               </p>
               <p className="text-xs text-on-surface-variant">
-                Earn 1 pt per ₹10 completed
+                UPI, Card, COD · ₹50 = 1 Coin = ₹1
               </p>
             </div>
           </div>

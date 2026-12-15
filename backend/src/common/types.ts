@@ -1,5 +1,7 @@
 export type UserRole = 'retailer' | 'customer';
 
+export type Region = 'Bangalore City' | 'Bengaluru Rural';
+
 export type StoreCategory =
   | 'Grocery'
   | 'Pharma'
@@ -9,6 +11,10 @@ export type StoreCategory =
   | 'Other';
 
 export type OrderMode = 'Pickup' | 'Delivery';
+
+export type PaymentMethod = 'Credit Card' | 'Debit Card' | 'COD' | 'UPI';
+
+export type PaymentStatus = 'Pending' | 'Paid' | 'Refunded';
 
 export type OrderStatus =
   | 'Pending'
@@ -27,6 +33,7 @@ export interface AuthUser {
   phone: string;
   pincode: string;
   locality: string;
+  region: Region;
   storeId?: string;
   storeName?: string;
 }

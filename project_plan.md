@@ -138,9 +138,14 @@
 | FIND IT FOR ME | Customer enquiry broadcast + retailer quote replies + customer selection | Implemented (v1) |
 | Cart and checkout | Quantities, store-wise subtotals, pickup/delivery, split orders, duplicate protection | Implemented (v1) |
 | Order tracking | `Pending → Accepted → Ready → Completed` (or `Rejected` / `Cancelled`) | Implemented (v1) |
-| Loyalty Passport | `FLOOR(total / 10)` points on `Completed` orders, audit ledger, reward redemption | Implemented (v1) |
+| Loyalty Coins | Progressive earn: `0` under `₹50`, `FLOOR(total / 50)` (`₹50 = 1 Coin`) + `+100` bonus at `₹15,000+`; `1 Coin = ₹1` discount/rewards | Implemented (v2) |
+| Payment Gateway | Checkout supporting **Credit Card**, **Debit Card**, **UPI**, & **COD**, plus coin discounts & auto-refunds | Implemented (v2) |
+| Regional Discovery | **Bangalore City** & **Bengaluru Rural** store/product/radar filtering and registration | Implemented (v2) |
+| Demand Prediction | Retailer **Order Prediction for Next Month** (`confidenceMin–Max`, revenue, profit, SKU restock plan) | Implemented (v2) |
+| Bilateral Feedback | Customer & Retailer 1–5 star **Feedback Form** + live community pulse (`GET/POST /api/feedback`) | Implemented (v2) |
+| AI Chatbot | Live-DB **LOCALLOOP Assistant** answering stock, regions, coins, payments, orders & predictions | Implemented (v2) |
 | Stock logic | Atomic PostgreSQL row-locked reserve on order, release on reject/cancel, deduct on accept | Implemented (v1) |
-| Group deals, Razorpay, WhatsApp | Neighbourhood group buying, live payments, WhatsApp/QR sharing | Roadmap (v2+) |
+| Group deals & GPS drivers | Neighbourhood group buying, live courier GPS map, WhatsApp storefront bots | Roadmap (v3) |
 
 ---
 
@@ -178,14 +183,16 @@ NestJS API Server (backend/)
  ├─ CartModule       (Server-persisted cart grouped by store)
  ├─ OrdersModule     (Atomic split checkout, Order state machine, Idempotency)
  ├─ RequestsModule   (FIND IT FOR ME enquiries & Retailer replies)
- ├─ LoyaltyModule    (Points ledger & Reward redemption)
- └─ DemoModule       (Seed & Reset Demo Data)
+ ├─ LoyaltyModule    (Loyalty Coins ledger ₹50=1 Coin=₹1, ₹15k+ bonus & rewards)
+ ├─ FeedbackModule   (Customer & Retailer 1–5 star feedback)
+ ├─ ChatbotModule    (Live-DB assistant for shoppers & merchants)
+ └─ DemoModule       (Bangalore City & Bengaluru Rural seed + Reset Demo Data)
         │  pg Pool / Transactions / PL/pgSQL
         ▼
 PostgreSQL / Supabase (RLS + Atomic Stock Functions + Storage)
 ```
 
-**Core entities:** `profiles`, `stores`, `products` (`cost_price`, `stock`, `reserved`, `low_stock_threshold`), `cart_items`, `orders`, `order_items`, `requests`, `request_replies`, `loyalty_rewards`, `loyalty_ledger`. Full SQL DDL and rules are in [implement (1).md](implement%20(1).md).
+**Core entities:** `profiles` (`region`), `stores` (`region`), `products` (`cost_price`, `stock`, `reserved`, `low_stock_threshold`), `cart_items`, `orders` (`payment_method`, `payment_status`, `payment_reference`, `coins_redeemed`, `discount_amount`), `order_items`, `requests`, `request_replies`, `loyalty_rewards`, `loyalty_ledger`, `feedback`. Full SQL DDL and rules are in [implement (1).md](implement%20(1).md).
 
 **Key rules**
 - Available stock = `stock - reserved` (guarded by `CHECK (reserved >= 0 AND reserved <= stock)`).
@@ -254,12 +261,12 @@ Detailed test checklist is in [implement (1).md](implement%20(1).md).
 
 ## 13. Demonstration plan
 
-1. Show the problem, HMW, and **Eucalyptus & Sand** nature UI on the Landing Page.
-2. Click **Demo Retailer Login (Sri Murugan Provisions)**, add a product with cost & selling price, check the **Margin Calculator** and **Stock Health**, then log out.
-3. Click **Demo Customer Login**, find the item via search or **Nearby Stock Radar**, add items from 2 stores to the **Split-Store Cart**, and place an order.
+1. Show the problem, HMW, and **Eucalyptus & Sand** nature UI on the Landing Page across **Bangalore City** & **Bengaluru Rural**.
+2. Click **Demo Retailer Login (Nandi Provisions)**, add a product with cost & selling price, check **Pricing & Tools**, **Stock Health**, **Next Month Prediction**, and **Feedback**, then log out.
+3. Click **Demo Customer Login**, filter by **Bangalore City** or **Bengaluru Rural**, add items to the **Split-Store Cart**, pick **Credit Card / Debit Card / UPI / COD**, toggle **Loyalty Coins (`1 Coin = ₹1`)**, and place an order.
 4. Log back in as Retailer, observe the Terracotta **Pending Orders** banner, **Accept**, **Mark Ready**, and **Complete** the order.
-5. Log back in as Customer to verify order status updates, newly earned **Loyalty Passport** points, and reward redemption.
-6. Click **Reset Demo Data** on the Landing Page; close with the v2 roadmap.
+5. Log back in as Customer to verify order status & payment ref, newly earned **Loyalty Coins** (`₹50 = 1 Coin`, `₹15,000+ = +100 bonus`), submit feedback, and test the **LOCALLOOP Assistant** chatbot.
+6. Click **Reset Demo Data** on the Landing Page to restore the seeded Bengaluru marketplace.
 
 ---
 

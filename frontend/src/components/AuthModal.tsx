@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { X, Store, ShoppingBasket } from 'lucide-react';
 import { api, ApiError } from '../api/client';
-import type { AuthResponse, StoreCategory, UserRole } from '../types';
+import type { AuthResponse, Region, StoreCategory, UserRole } from '../types';
 
 interface AuthModalProps {
   initialRole: UserRole;
@@ -19,6 +19,8 @@ const CATEGORIES: readonly StoreCategory[] = [
   'Other',
 ];
 
+const REGIONS: readonly Region[] = ['Bangalore City', 'Bengaluru Rural'];
+
 export function AuthModal({
   initialRole,
   initialMode,
@@ -29,14 +31,30 @@ export function AuthModal({
   const [mode, setMode] = useState<'login' | 'register'>(initialMode);
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
-  const [pincode, setPincode] = useState('600017');
-  const [locality, setLocality] = useState('T. Nagar, Chennai');
+  const [region, setRegion] = useState<Region>('Bangalore City');
+  const [pincode, setPincode] = useState('560038');
+  const [locality, setLocality] = useState('Indiranagar, Bangalore City');
   const [pin, setPin] = useState('');
   const [storeName, setStoreName] = useState('');
   const [storeCategory, setStoreCategory] = useState<StoreCategory>('Grocery');
   const [offer, setOffer] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  function handleRegionSelect(next: Region) {
+    setRegion(next);
+    if (next === 'Bengaluru Rural') {
+      if (pincode === '560038') setPincode('562110');
+      if (locality === 'Indiranagar, Bangalore City') {
+        setLocality('Devanahalli, Bengaluru Rural');
+      }
+    } else {
+      if (pincode === '562110') setPincode('560038');
+      if (locality === 'Devanahalli, Bengaluru Rural') {
+        setLocality('Indiranagar, Bangalore City');
+      }
+    }
+  }
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
@@ -52,6 +70,7 @@ export function AuthModal({
           phone: phone.trim(),
           pincode: pincode.trim(),
           locality: locality.trim(),
+          region,
           pin: pin.trim(),
         });
       } else {
@@ -60,6 +79,7 @@ export function AuthModal({
           phone: phone.trim(),
           pincode: pincode.trim(),
           locality: locality.trim(),
+          region,
           pin: pin.trim(),
           storeName: storeName.trim(),
           storeCategory,
@@ -196,6 +216,27 @@ export function AuthModal({
 
           {mode === 'register' && (
             <>
+              <div>
+                <label className="block text-xs font-semibold text-on-surface-variant mb-1">
+                  Bengaluru Service Region
+                </label>
+                <div className="grid grid-cols-2 gap-2">
+                  {REGIONS.map((r) => (
+                    <button
+                      key={r}
+                      type="button"
+                      onClick={() => handleRegionSelect(r)}
+                      className={`py-2 px-3 rounded-lg border text-xs font-semibold transition-colors ${
+                        region === r
+                          ? 'border-primary-container bg-secondary-container text-primary-container'
+                          : 'border-outline-variant bg-surface-container-lowest text-on-surface-variant hover:bg-surface-container'
+                      }`}
+                    >
+                      {r}
+                    </button>
+                  ))}
+                </div>
+              </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-semibold text-on-surface-variant mb-1">
@@ -206,7 +247,7 @@ export function AuthModal({
                     value={pincode}
                     onChange={(e) => setPincode(e.target.value)}
                     pattern="[0-9]{6}"
-                    placeholder="600017"
+                    placeholder="560038"
                     className="w-full px-3.5 py-2.5 rounded-lg border border-outline-variant bg-surface-container-lowest text-sm tabular-nums focus:outline-none focus:ring-2 focus:ring-primary-container"
                   />
                 </div>
@@ -218,7 +259,7 @@ export function AuthModal({
                     required
                     value={locality}
                     onChange={(e) => setLocality(e.target.value)}
-                    placeholder="T. Nagar, Chennai"
+                    placeholder="Indiranagar, Bangalore City"
                     className="w-full px-3.5 py-2.5 rounded-lg border border-outline-variant bg-surface-container-lowest text-sm focus:outline-none focus:ring-2 focus:ring-primary-container"
                   />
                 </div>

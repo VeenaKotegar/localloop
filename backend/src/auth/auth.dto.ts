@@ -6,7 +6,7 @@ import {
   Matches,
   MinLength,
 } from 'class-validator';
-import type { StoreCategory, UserRole } from '../common/types';
+import type { Region, StoreCategory, UserRole } from '../common/types';
 
 const STORE_CATEGORIES: readonly StoreCategory[] = [
   'Grocery',
@@ -16,6 +16,8 @@ const STORE_CATEGORIES: readonly StoreCategory[] = [
   'Electronics',
   'Other',
 ];
+
+const REGIONS: readonly Region[] = ['Bangalore City', 'Bengaluru Rural'];
 
 export class RegisterCustomerDto {
   @IsString()
@@ -33,6 +35,10 @@ export class RegisterCustomerDto {
   @IsString()
   @MinLength(2)
   locality!: string;
+
+  @IsOptional()
+  @IsIn(REGIONS)
+  region?: Region;
 
   @IsString()
   @Length(4, 12)
@@ -55,6 +61,10 @@ export class RegisterRetailerDto {
   @IsString()
   @MinLength(2)
   locality!: string;
+
+  @IsOptional()
+  @IsIn(REGIONS)
+  region?: Region;
 
   @IsString()
   @Length(4, 12)

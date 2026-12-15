@@ -10,7 +10,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { extname, resolve } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { DatabaseService } from '../database/database.service';
-import type { StoreCategory } from '../common/types';
+import type { Region, StoreCategory } from '../common/types';
 import { computePricingMetrics, PricingMetrics } from './pricing.util';
 import { CreateProductDto, UpdateProductDto } from './products.dto';
 
@@ -19,6 +19,7 @@ export interface ProductView {
   storeId: string;
   storeName: string;
   storeLocality: string;
+  storeRegion: Region;
   storePincode: string;
   distanceKm: number;
   storeOffer: string | null;
@@ -62,6 +63,7 @@ interface ProductRow extends Record<string, unknown> {
   store_id: string;
   store_name: string;
   store_locality: string;
+  store_region: Region;
   store_pincode: string;
   distance_km: string | number;
   store_offer: string | null;
@@ -107,6 +109,7 @@ export class ProductsService {
       storeId: row.store_id,
       storeName: row.store_name,
       storeLocality: row.store_locality,
+      storeRegion: row.store_region ?? 'Bangalore City',
       storePincode: row.store_pincode,
       distanceKm: Number(row.distance_km),
       storeOffer: row.store_offer,
@@ -142,6 +145,7 @@ export class ProductsService {
   async listPublicProducts(filters: {
     search?: string;
     category?: string;
+    region?: string;
     storeId?: string;
     inStockOnly?: boolean;
   }): Promise<ProductView[]> {
@@ -151,6 +155,10 @@ export class ProductsService {
     if (filters.category && filters.category !== 'All') {
       params.push(filters.category);
       conditions.push(`p.category = $${params.length}`);
+    }
+    if (filters.region && filters.region !== 'All') {
+      params.push(filters.region);
+      conditions.push(`s.region = $${params.length}`);
     }
     if (filters.storeId) {
       params.push(filters.storeId);
@@ -168,7 +176,7 @@ export class ProductsService {
 
     const where = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
     const res = await this.db.query<ProductRow>(
-      `SELECT p.*, s.name AS store_name, s.locality AS store_locality,
+      `SELECT p.*, s.name AS store_name, s.locality AS store_locality, s.region AS store_region,
               s.pincode AS store_pincode, s.distance_km, s.offer AS store_offer
        FROM products p
        JOIN stores s ON s.id = p.store_id
@@ -179,7 +187,7 @@ export class ProductsService {
     return res.rows.map((r) => this.mapPublicProduct(r));
   }
 
-  async nearbyRadar(search?: string, category?: string): Promise<ProductView[]> {
+  async nearbyRadar(search?: string, category?: string, region?: string): Promise<ProductView[]> {
     const conditions: string[] = [];
     const params: unknown[] = [];
 
@@ -187,16 +195,20 @@ export class ProductsService {
       params.push(category);
       conditions.push(`p.category = $${params.length}`);
     }
+    if (region && region !== 'All') {
+      params.push(region);
+      conditions.push(`s.region = $${params.length}`);
+    }
     if (search && search.trim()) {
       params.push(`%${search.trim()}%`);
       conditions.push(
-        `(p.name ILIKE $${params.length} OR p.variant ILIKE $${params.length} OR s.locality ILIKE $${params.length})`,
+        `(p.name ILIKE $${params.length} OR p.variant ILIKE $${params.length} OR s.locality ILIKE $${params.length} OR s.region ILIKE $${params.length})`,
       );
     }
 
     const where = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
     const res = await this.db.query<ProductRow>(
-      `SELECT p.*, s.name AS store_name, s.locality AS store_locality,
+      `SELECT p.*, s.name AS store_name, s.locality AS store_locality, s.region AS store_region,
               s.pincode AS store_pincode, s.distance_km, s.offer AS store_offer
        FROM products p
        JOIN stores s ON s.id = p.store_id
@@ -212,7 +224,7 @@ export class ProductsService {
       throw new BadRequestException('Retailer store not found');
     }
     const res = await this.db.query<ProductRow>(
-      `SELECT p.*, s.name AS store_name, s.locality AS store_locality,
+      `SELECT p.*, s.name AS store_name, s.locality AS store_locality, s.region AS store_region,
               s.pincode AS store_pincode, s.distance_km, s.offer AS store_offer
        FROM products p
        JOIN stores s ON s.id = p.store_id
@@ -289,7 +301,7 @@ export class ProductsService {
     productId: string,
   ): Promise<RetailerProductView> {
     const res = await this.db.query<ProductRow>(
-      `SELECT p.*, s.name AS store_name, s.locality AS store_locality,
+      `SELECT p.*, s.name AS store_name, s.locality AS store_locality, s.region AS store_region,
               s.pincode AS store_pincode, s.distance_km, s.offer AS store_offer
        FROM products p
        JOIN stores s ON s.id = p.store_id
