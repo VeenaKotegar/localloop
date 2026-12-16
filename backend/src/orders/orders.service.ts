@@ -5,17 +5,25 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { randomBytes, randomInt } from 'node:crypto';
+import { randomInt } from 'node:crypto';
 import { DatabaseService } from '../database/database.service';
 import type {
   AuthUser,
   DbRunner,
   OrderMode,
+  OrderSource,
   OrderStatus,
   PaymentMethod,
   PaymentStatus,
 } from '../common/types';
-import { CheckoutDto, PaymentDetailsDto, UpdateOrderStatusDto } from './orders.dto';
+import {
+  CheckoutDto,
+  CreatePhoneOrderDto,
+  RequestCallbackDto,
+  UpdateCallbackStatusDto,
+  UpdateOrderStatusDto,
+} from './orders.dto';
+import { validateAndAuthorizePayment } from './payment.util';
 
 export interface OrderLineItemView {
   id: string;
@@ -39,6 +47,10 @@ export interface OrderView {
   total: number;
   discountAmount: number;
   coinsRedeemed: number;
+  deliveryFee: number;
+  commissionAmount: number;
+  netRetailerAmount: number;
+  orderSource: OrderSource;
   mode: OrderMode;
   address: string;
   paymentMethod: PaymentMethod;
@@ -101,6 +113,11 @@ interface OrderRow extends Record<string, unknown> {
   total: string | number;
   discount_amount: string | number;
   coins_redeemed: number;
+  delivery_fee: string | number;
+  commission_rate_snapshot: string | number;
+  commission_amount: string | number;
+  net_retailer_amount: string | number;
+  order_source: OrderSource;
   mode: OrderMode;
   address: string;
   payment_method: PaymentMethod;
@@ -151,31 +168,17 @@ export function calculateOrderLoyaltyPoints(total: number): number {
   return baseCoins + bulkBonus;
 }
 
-function validateAndAuthorizePayment(
-  method: PaymentMethod,
-  details?: PaymentDetailsDto,
-): { paymentStatus: PaymentStatus; paymentReference: string | null } {
-  const refSuffix = randomBytes(3).toString('hex').toUpperCase();
-  if (method === 'COD') {
-    return { paymentStatus: 'Pending', paymentReference: null };
-  }
-  if (method === 'UPI') {
-    const upi = details?.upiId?.trim() ?? '';
-    if (!/^[\w.-]+@[\w.-]+$/.test(upi)) {
-      throw new BadRequestException('Please enter a valid UPI ID (e.g. name@upi) for UPI payment');
-    }
-    return { paymentStatus: 'Paid', paymentReference: `PAY-UPI-${refSuffix}` };
-  }
-  // Credit Card or Debit Card
-  const last4 = details?.cardLast4?.trim() ?? '';
-  const expiry = details?.expiry?.trim() ?? '';
-  if (!/^[0-9]{4}$/.test(last4) || !/^(0[1-9]|1[0-2])\/[0-9]{2}$/.test(expiry)) {
-    throw new BadRequestException(
-      `Please provide valid ${method} details (last 4 digits and MM/YY expiry)`,
-    );
-  }
-  const prefix = method === 'Credit Card' ? 'PAY-CC' : 'PAY-DC';
-  return { paymentStatus: 'Paid', paymentReference: `${prefix}-${refSuffix}` };
+export interface PhoneCallbackView {
+  id: string;
+  storeId: string;
+  storeName: string;
+  storePhone: string | null;
+  customerId: string;
+  customerName: string;
+  customerPhone: string;
+  notes: string;
+  status: string;
+  createdAt: string;
 }
 
 @Injectable()
@@ -231,6 +234,10 @@ export class OrdersService {
       total: Number(o.total),
       discountAmount: Number(o.discount_amount ?? 0),
       coinsRedeemed: Number(o.coins_redeemed ?? 0),
+      deliveryFee: Number(o.delivery_fee ?? 0),
+      commissionAmount: Number(o.commission_amount ?? 0),
+      netRetailerAmount: Number(o.net_retailer_amount ?? Number(o.total)),
+      orderSource: o.order_source ?? 'WEB',
       mode: o.mode,
       address: o.address,
       paymentMethod: o.payment_method ?? 'COD',
@@ -360,20 +367,32 @@ export class OrdersService {
         coinsAppliedTotal = Math.min(requestedCoins, Math.floor(grandGross));
       }
 
+      let deliveryFeePerStore = 0;
+      if (dto.mode === 'Delivery') {
+        const setRes = await tx.query<{ delivery_base_fee: string | number }>(
+          'SELECT delivery_base_fee FROM platform_settings WHERE id = 1',
+        );
+        deliveryFeePerStore = Number(setRes.rows[0]?.delivery_base_fee ?? 25);
+      }
+
       let remainingCoins = coinsAppliedTotal;
       const createdOrderIds: string[] = [];
 
       for (const entry of storeEntries) {
         const storeDiscount = Math.min(remainingCoins, Math.floor(entry.gross));
         remainingCoins -= storeDiscount;
-        const netTotal = Math.max(0, Math.round((entry.gross - storeDiscount) * 100) / 100);
+        const netTotal = Math.max(
+          0,
+          Math.round((entry.gross + deliveryFeePerStore - storeDiscount) * 100) / 100,
+        );
 
         const orderCode = `LL-${randomInt(2000, 9999)}-${randomInt(10, 99)}`;
         const orderRes = await tx.query<{ id: string }>(
           `INSERT INTO orders (
              order_code, store_id, customer_id, total, discount_amount, coins_redeemed,
-             mode, address, payment_method, payment_status, payment_reference, status, idempotency_key
-           ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, 'Pending', $12)
+             delivery_fee, order_source, mode, address, payment_method, payment_status,
+             payment_reference, status, idempotency_key
+           ) VALUES ($1, $2, $3, $4, $5, $6, $7, 'WEB', $8, $9, $10, $11, $12, 'Pending', $13)
            RETURNING id`,
           [
             orderCode,
@@ -382,6 +401,7 @@ export class OrdersService {
             netTotal,
             storeDiscount,
             storeDiscount,
+            deliveryFeePerStore,
             dto.mode,
             addressText,
             paymentMethod,
@@ -647,13 +667,14 @@ export class OrdersService {
         customer_id: string;
         total: string | number;
         coins_redeemed: number;
+        mode: OrderMode;
         payment_method: PaymentMethod;
         payment_status: PaymentStatus;
         status: OrderStatus;
         points_earned: number;
       }>(
         `SELECT id, order_code, store_id, customer_id, total, coins_redeemed,
-                payment_method, payment_status, status, points_earned
+                mode, payment_method, payment_status, status, points_earned
          FROM orders
          WHERE id = $1
          FOR UPDATE`,
@@ -743,17 +764,71 @@ export class OrdersService {
       }
 
       let pointsEarned = Number(order.points_earned);
-      if (dto.status === 'Completed' && pointsEarned === 0) {
-        pointsEarned = calculateOrderLoyaltyPoints(Number(order.total));
-        if (pointsEarned > 0) {
+      let commissionRateSnapshot = 0;
+      let commissionAmount = 0;
+      let netRetailerAmount = Number(order.total);
+
+      if (dto.status === 'Completed') {
+        if (pointsEarned === 0) {
+          pointsEarned = calculateOrderLoyaltyPoints(Number(order.total));
+          if (pointsEarned > 0) {
+            await tx.query(
+              `INSERT INTO loyalty_ledger (customer_id, order_id, points_delta, kind, description)
+               VALUES ($1, $2, $3, 'EARNED', $4)`,
+              [
+                order.customer_id,
+                order.id,
+                pointsEarned,
+                `Earned ${pointsEarned} Loyalty Coins on Completed Order ${order.order_code} (₹${Number(order.total)})`,
+              ],
+            );
+          }
+        }
+
+        const setRes = await tx.query<{
+          commission_rate: string | number;
+          commission_scope: 'DELIVERY_ONLY' | 'ALL_COMPLETED';
+        }>('SELECT commission_rate, commission_scope FROM platform_settings WHERE id = 1');
+        const settings = setRes.rows[0] ?? {
+          commission_rate: 0.05,
+          commission_scope: 'DELIVERY_ONLY' as const,
+        };
+        const applies =
+          settings.commission_scope === 'ALL_COMPLETED' || order.mode === 'Delivery';
+        commissionRateSnapshot = applies ? Number(settings.commission_rate) : 0;
+        const grossOrder = Number(order.total);
+        commissionAmount = applies
+          ? Math.round(grossOrder * commissionRateSnapshot * 100) / 100
+          : 0;
+        netRetailerAmount = Math.max(
+          0,
+          Math.round((grossOrder - commissionAmount) * 100) / 100,
+        );
+
+        await tx.query(
+          `INSERT INTO platform_ledger (
+             store_id, order_id, entry_type, gross_amount, commission_amount, net_amount, description, simulated
+           ) VALUES ($1, $2, 'ORDER_CREDIT', $3, 0, $3, $4, true)
+           ON CONFLICT DO NOTHING`,
+          [
+            order.store_id,
+            order.id,
+            grossOrder,
+            `Completed ${order.mode} Order ${order.order_code} (₹${grossOrder})`,
+          ],
+        );
+        if (commissionAmount > 0) {
           await tx.query(
-            `INSERT INTO loyalty_ledger (customer_id, order_id, points_delta, kind, description)
-             VALUES ($1, $2, $3, 'EARNED', $4)`,
+            `INSERT INTO platform_ledger (
+               store_id, order_id, entry_type, gross_amount, commission_amount, net_amount, description, simulated
+             ) VALUES ($1, $2, 'COMMISSION_DEBIT', 0, $3, $4, $5, true)
+             ON CONFLICT DO NOTHING`,
             [
-              order.customer_id,
+              order.store_id,
               order.id,
-              pointsEarned,
-              `Earned ${pointsEarned} Loyalty Coins on Completed Order ${order.order_code} (₹${Number(order.total)})`,
+              commissionAmount,
+              -commissionAmount,
+              `Simulated platform commission (${Math.round(commissionRateSnapshot * 100)}%) on ${order.order_code}`,
             ],
           );
         }
@@ -778,6 +853,9 @@ export class OrdersService {
                ELSE rejection_reason
              END,
              points_earned = $4,
+             commission_rate_snapshot = CASE WHEN $2::text = 'Completed' THEN $6::numeric ELSE commission_rate_snapshot END,
+             commission_amount = CASE WHEN $2::text = 'Completed' THEN $7::numeric ELSE commission_amount END,
+             net_retailer_amount = CASE WHEN $2::text = 'Completed' THEN $8::numeric ELSE net_retailer_amount END,
              updated_at = now(),
              completed_at = CASE WHEN $2::text = 'Completed' THEN now() ELSE completed_at END
          WHERE id = $1`,
@@ -787,10 +865,227 @@ export class OrdersService {
           dto.rejectionReason?.trim() || null,
           pointsEarned,
           nextPaymentStatus,
+          commissionRateSnapshot,
+          commissionAmount,
+          netRetailerAmount,
         ],
       );
 
       const updated = await this.fetchOrdersByIds(tx, [order.id]);
+      return updated[0];
+    });
+  }
+
+  async requestCallback(
+    customer: AuthUser,
+    dto: RequestCallbackDto,
+  ): Promise<PhoneCallbackView> {
+    const storeRes = await this.db.query<{ id: string; name: string; phone: string | null }>(
+      'SELECT id, name, phone FROM stores WHERE id = $1',
+      [dto.storeId],
+    );
+    const store = storeRes.rows[0];
+    if (!store) {
+      throw new NotFoundException('Store not found');
+    }
+
+    const inserted = await this.db.query<{ id: string; created_at: string | Date }>(
+      `INSERT INTO phone_callbacks (store_id, customer_id, customer_phone, notes, status)
+       VALUES ($1, $2, $3, $4, 'Requested')
+       RETURNING id, created_at`,
+      [store.id, customer.sub, customer.phone, dto.notes?.trim() ?? 'Please call back regarding item order'],
+    );
+    return {
+      id: inserted.rows[0].id,
+      storeId: store.id,
+      storeName: store.name,
+      storePhone: store.phone,
+      customerId: customer.sub,
+      customerName: customer.name,
+      customerPhone: customer.phone,
+      notes: dto.notes?.trim() ?? 'Please call back regarding item order',
+      status: 'Requested',
+      createdAt: this.toIso(inserted.rows[0].created_at) ?? new Date().toISOString(),
+    };
+  }
+
+  async listStoreCallbacks(storeId: string | undefined): Promise<PhoneCallbackView[]> {
+    if (!storeId) {
+      throw new BadRequestException('Retailer store not found');
+    }
+    const res = await this.db.query<{
+      id: string;
+      store_id: string;
+      store_name: string;
+      store_phone: string | null;
+      customer_id: string;
+      customer_name: string;
+      customer_phone: string;
+      notes: string;
+      status: string;
+      created_at: string | Date;
+    }>(
+      `SELECT pc.*, s.name AS store_name, s.phone AS store_phone, p.name AS customer_name
+       FROM phone_callbacks pc
+       JOIN stores s ON s.id = pc.store_id
+       JOIN profiles p ON p.id = pc.customer_id
+       WHERE pc.store_id = $1
+       ORDER BY pc.created_at DESC
+       LIMIT 30`,
+      [storeId],
+    );
+    return res.rows.map((r) => ({
+      id: r.id,
+      storeId: r.store_id,
+      storeName: r.store_name,
+      storePhone: r.store_phone,
+      customerId: r.customer_id,
+      customerName: r.customer_name,
+      customerPhone: r.customer_phone,
+      notes: r.notes,
+      status: r.status,
+      createdAt: this.toIso(r.created_at) ?? new Date().toISOString(),
+    }));
+  }
+
+  async updateCallbackStatus(
+    storeId: string | undefined,
+    callbackId: string,
+    dto: UpdateCallbackStatusDto,
+  ): Promise<{ id: string; status: string }> {
+    if (!storeId) {
+      throw new BadRequestException('Retailer store not found');
+    }
+    const res = await this.db.query<{ id: string; store_id: string }>(
+      'SELECT id, store_id FROM phone_callbacks WHERE id = $1',
+      [callbackId],
+    );
+    if (!res.rows[0]) throw new NotFoundException('Callback request not found');
+    if (res.rows[0].store_id !== storeId) {
+      throw new ForbiddenException('You can only update callbacks for your own store');
+    }
+    await this.db.query('UPDATE phone_callbacks SET status = $2 WHERE id = $1', [
+      callbackId,
+      dto.status,
+    ]);
+    return { id: callbackId, status: dto.status };
+  }
+
+  async createPhoneOrder(
+    retailer: AuthUser,
+    dto: CreatePhoneOrderDto,
+  ): Promise<OrderView> {
+    if (!retailer.storeId) {
+      throw new BadRequestException('Retailer store not found');
+    }
+    if (dto.mode === 'Delivery' && (!dto.address || dto.address.trim().length < 5)) {
+      throw new BadRequestException('Delivery address must be at least 5 characters');
+    }
+
+    return this.db.transaction(async (tx) => {
+      const custRes = await tx.query<{ id: string; name: string; locality: string }>(
+        `SELECT id, name, locality FROM profiles WHERE phone = $1 AND role = 'customer'`,
+        [dto.customerPhone.trim()],
+      );
+      const customer = custRes.rows[0];
+      if (!customer) {
+        throw new NotFoundException(
+          `No customer registered with phone ${dto.customerPhone}. Ask them to register first.`,
+        );
+      }
+
+      const productIds = dto.items.map((i) => i.productId);
+      const lockedRes = await tx.query<{
+        id: string;
+        store_id: string;
+        name: string;
+        variant: string;
+        price: string | number;
+        stock: number;
+        reserved: number;
+        available: boolean;
+      }>(
+        `SELECT id, store_id, name, variant, price, stock, reserved, available
+         FROM products
+         WHERE id = ANY($1::uuid[])
+         FOR UPDATE`,
+        [productIds],
+      );
+
+      const prodMap = new Map(lockedRes.rows.map((r) => [r.id, r]));
+      let gross = 0;
+
+      for (const reqItem of dto.items) {
+        const prod = prodMap.get(reqItem.productId);
+        if (!prod || prod.store_id !== retailer.storeId) {
+          throw new ForbiddenException('All phone order items must belong to your store');
+        }
+        const avail = prod.available ? Number(prod.stock) - Number(prod.reserved) : 0;
+        if (!prod.available || avail < reqItem.qty) {
+          throw new ConflictException(`Insufficient available stock for ${prod.name}`);
+        }
+        gross += Number(prod.price) * reqItem.qty;
+      }
+
+      let deliveryFee = 0;
+      if (dto.mode === 'Delivery') {
+        const setRes = await tx.query<{ delivery_base_fee: string | number }>(
+          'SELECT delivery_base_fee FROM platform_settings WHERE id = 1',
+        );
+        deliveryFee = Number(setRes.rows[0]?.delivery_base_fee ?? 25);
+      }
+
+      const total = Math.round((gross + deliveryFee) * 100) / 100;
+      const orderCode = `PH-${randomInt(2000, 9999)}-${randomInt(10, 99)}`;
+      const addressText =
+        dto.mode === 'Pickup'
+          ? dto.address?.trim() || `Phone Order Counter Pickup (${customer.locality})`
+          : dto.address!.trim();
+
+      const orderRes = await tx.query<{ id: string }>(
+        `INSERT INTO orders (
+           order_code, store_id, customer_id, total, discount_amount, coins_redeemed,
+           delivery_fee, order_source, mode, address, payment_method, payment_status,
+           payment_reference, status
+         ) VALUES ($1, $2, $3, $4, 0, 0, $5, 'PHONE', $6, $7, 'COD', 'Pending', $8, 'Pending')
+         RETURNING id`,
+        [
+          orderCode,
+          retailer.storeId,
+          customer.id,
+          total,
+          deliveryFee,
+          dto.mode,
+          addressText,
+          `PHONE-${orderCode}`,
+        ],
+      );
+      const orderId = orderRes.rows[0].id;
+
+      for (const reqItem of dto.items) {
+        const prod = prodMap.get(reqItem.productId)!;
+        const ok = await tx.query<{ reserved: boolean }>(
+          'SELECT reserve_product_stock($1, $2) AS reserved',
+          [prod.id, reqItem.qty],
+        );
+        if (!ok.rows[0]?.reserved) {
+          throw new ConflictException(`Could not reserve stock for ${prod.name}`);
+        }
+        await tx.query(
+          `INSERT INTO order_items (order_id, product_id, product_name, variant, qty, unit_price)
+           VALUES ($1, $2, $3, $4, $5, $6)`,
+          [orderId, prod.id, prod.name, prod.variant, reqItem.qty, Number(prod.price)],
+        );
+      }
+
+      if (dto.callbackId) {
+        await tx.query(
+          `UPDATE phone_callbacks SET status = 'Converted' WHERE id = $1 AND store_id = $2`,
+          [dto.callbackId, retailer.storeId],
+        );
+      }
+
+      const updated = await this.fetchOrdersByIds(tx, [orderId]);
       return updated[0];
     });
   }

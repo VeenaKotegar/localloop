@@ -11,10 +11,13 @@ Built with a **NestJS** REST API (`backend/`), a **React + TypeScript + Vite + T
 ## Key Features & Functions
 
 ### For Customers
-- **Bangalore City & Bengaluru Rural Filtering**: Register with your Bengaluru region (`Bangalore City` or `Bengaluru Rural`) and filter stores, Shop catalogue cards, and **Nearby Stock Radar** by region and category (`All`, `Grocery`, `Pharma`, `Hardware`, `Clothing`, `Electronics`, `Other`).
-- **Shop & Search**: Search items or stores, visit **Store of the Day**, and see live available stock badges (`N in stock`, `Low: N left`, `OUT OF STOCK`).
-- **Nearby Stock Radar**: Compare which nearby shops across Bangalore City & Bengaluru Rural carry an item, sorted by distance (`km`), available shelf stock, and selling price.
-- **Split-Store Cart & Checkout**: Add products from multiple stores in one server-persisted cart; checkout atomically splits the cart into one order per store (`Pickup` or `Delivery`) with duplicate-submit protection via `idempotencyKey`.
+- **Region, Locality & Pincode Filtering**: Register with your Bengaluru region (`Bangalore City` or `Bengaluru Rural`) and filter stores, Shop catalogue cards, and **Nearby Stock Radar** by region, locality/pincode (`GET /api/locations`), and category (`All`, `Grocery`, `Pharma`, `Hardware`, `Clothing`, `Electronics`, `Other`).
+- **Shop, Compare & Bookmark**: Search items or stores, save favourite items & recent searches (`Promos & Saved`), open **Compare Shops** side-by-side (`Lowest Price`, `Nearest`, `Highest Stock`, `Top Rated`) with explicit `Pack:` / `Variant differs:` labelling, and check live stock badges (`N in stock`, `Low: N left`, `OUT OF STOCK`).
+- **Search by Photo (Adapter)**: Upload a product photo (`PNG`, `JPEG`, `WEBP`, `SVG` up to `2 MB`) + optional hint in **Shop** (`POST /api/products/reverse-search`) using the swappable `LocalMetadataVisionAdapter` (`providerConfigured: false` by default, with clear fallback to keyword search & **Find It For Me**).
+- **Nearby Stock Radar & Brand Promos**: Compare which nearby shops across Bangalore City & Bengaluru Rural carry an item sorted by distance (`km`), shelf stock, and price, and browse eligible active brand/store campaigns (`GET /api/promotions/eligible`).
+- **Neighbourhood Group Deals**: Join or leave bulk community deals (`Group Deals`), tracked atomically via row-locked capacity (`FOR UPDATE`) so deals transition cleanly to `Successful` upon hitting `min_qty` and unlock one-tap checkout at `dealPrice`.
+- **Phone-Call Ordering & Callbacks**: Tap **Call Store** on any item or shop to view store contact details, copy the number, or request a callback (`POST /api/orders/callbacks`) for phone-assisted checkout.
+- **Split-Store Cart & Checkout**: Add products from multiple stores in one server-persisted cart; checkout atomically splits the cart into one order per store (`Pickup` or `Delivery` with server-configured delivery fee) with duplicate-submit protection via `idempotencyKey`.
 - **Interactive Payment Gateway**: Choose **Credit Card**, **Debit Card**, **UPI**, or **COD** (`Cash on Delivery`) at checkout with instant gateway validation (`Paid` / `Pending` / `Refunded`) and unique transaction references (`PAY-CC-...`, `PAY-DC-...`, `PAY-UPI-...`, `COD-...`). Cancelling or rejecting an order automatically refunds payment status and any redeemed Loyalty Coins.
 - **Order Tracking & Cancel**: Track order progress (`Pending → Accepted → Ready → Completed` or `Rejected` / `Cancelled`) and cancel `Pending` orders (releasing reserved stock & coins).
 - **Find It For Me**: Broadcast enquiries for unavailable items to nearby stores, compare store quotes, and select a winning quote (`Fulfilled`).
@@ -25,14 +28,15 @@ Built with a **NestJS** REST API (`backend/`), a **React + TypeScript + Vite + T
 - **Customer Feedback Form**: Submit 1–5 star ratings and category feedback visible across both Customer and Retailer views.
 
 ### For Shop Owners (Retailers)
-- **Selling Assistant Home**: KPI cards (`Confirmed Sales`, `Active Orders`, `Low / Out Stock`, `Local Customers`), a pending-orders alert banner, and the **Live Order Inbox**.
+- **Selling Assistant Home & Phone Callbacks**: KPI cards (`Confirmed Sales`, `Active Orders`, `Low / Out Stock`, `Local Customers`), pending-orders alert banner, **Live Order Inbox**, **Customer Phone Callbacks** status management (`POST` -> `Called` / `Closed`), and **Create Phone Order** (`order_source = 'PHONE'`).
 - **Product Management & Photo Upload**: Add, edit (including availability toggle inside the edit modal), quick-restock (`+5 Stock`), or delete products (blocked when `reserved > 0`) with Cost Price, Selling Price, MRP, pack/variant, and low-stock threshold. Uploads accept `PNG`, `JPEG`, `WEBP`, or `SVG` up to `2 MB` and save to **Supabase Storage** (`product-images` bucket) when configured, falling back to local `backend/uploads/`.
-- **Order Lifecycle & Payment Visibility**: Accept (`reserved -= qty`, `stock -= qty`, `sales_count += qty`), Reject (`reserved -= qty`, refunds paid/redeemed coins), Mark Ready, and Mark Completed (settles COD to `Paid` and awards progressive Loyalty Coins once). Each order card displays payment method, status, transaction reference, and coins used.
-- **Stock Health Analytics**: View total SKUs, in-stock SKUs, shelf sales/profit value, low-stock threshold alerts, **Fast Movers**, and **Slow Movers**.
-- **Next Month Order Prediction**: Dedicated analytics tab forecasting next-month order count (with `min–max` confidence interval), projected monthly revenue and profit, pickup share, top payment method, and SKU-level restock alerts (`Restock Now`, `Monitor`, `Healthy`).
+- **Brand Profile & Promos (`Brand & Promos`)**: Manage your shared brand identity, upload a brand logo (`POST /api/brands/mine/upload-logo`), register multiple branch locations across `Bangalore City` / `Bengaluru Rural` without merging per-store inventory, and create/submit/pause targeted promotion campaigns gated by plan entitlements.
+- **Group Deals (`Group Deals`)**: Launch community group deals with `min_qty`, `max_qty`, `dealPrice`, and expiry dates; cancel or monitor live subscriber counts.
+- **Order Lifecycle & Payment Visibility**: Accept (`reserved -= qty`, `stock -= qty`, `sales_count += qty`), Reject (`reserved -= qty`, refunds paid/redeemed coins), Mark Ready, and Mark Completed (settles COD to `Paid`, awards progressive Loyalty Coins once, and posts immutable `ORDER_CREDIT` / `COMMISSION_DEBIT` rows to the settlement ledger). Each order card displays order source (`WEB` / `PHONE` / `GROUP_DEAL`), payment method, status, transaction reference, and coins used.
+- **Stock Health & Next Month Order Prediction**: View total SKUs, in-stock SKUs, shelf sales/profit value, low-stock threshold alerts, **Fast Movers** / **Slow Movers**, and next-month demand forecasting (`GET /api/orders/prediction`) with revenue/profit projections and SKU restock status (`Restock Now`, `Monitor`, `Healthy`).
+- **Subscription Plans & Simulated Billing (`Plan & Billing`)**: Choose **Free Starter**, **Standard Growth**, or **Premium Partner** (`Monthly` or `12-Month Annual` plans, clearly labelled *Simulated Billing (Demo Mode)*) unlocking higher active promotion and group-deal slot entitlements, inspect invoice history, toggle renewal (`cancel-renewal` / `renew`), inspect the **Simulated Settlement Ledger** (`5%` default commission on `Delivery` orders), process `REFUND_REVERSAL` entries, and generate settlement statements.
 - **Pricing & Margin Calculator + Store Promos**: Interactive calculator for Profit/Unit (`₹`), Margin (`%`), Discount (`%`), and batch sales/profit totals, plus store offer and **Store of the Day** controls.
-- **Demand Alerts**: View customer **Find It For Me** requests and reply with quoted price, available quantity, and notes.
-- **Retailer Feedback Form**: Submit 1–5 star merchant feedback and inspect verified customer ratings in Community Pulse.
+- **Demand Alerts & Feedback**: View customer **Find It For Me** requests with quoted price/notes and inspect Community Pulse ratings.
 
 ### Assistant Chatbot (`Ask LOCALLOOP`)
 - **Live-DB Neighbourhood Assistant**: Floating chat widget available across Landing, Customer, and Retailer screens (`POST /api/chatbot/message`). Supports region-scoped queries (`All`, `Bangalore City`, `Bengaluru Rural`) to look up live product availability & prices, explain Loyalty Coin rules (`₹50 = 1 Coin = ₹1`, `₹15,000+ = +100 Bonus`) and live balances, list supported payment methods, track customer/store orders, summarize community ratings, and surface **Order Prediction for Next Month** and low-stock alerts for signed-in shop owners.
@@ -71,24 +75,30 @@ Designed in Google Stitch (`projects/6047353098360636176`, design system `assets
 ```text
 ├── backend/                     # NestJS REST API (TypeScript)
 │   ├── src/
-│   │   ├── auth/                # Registration (with region), scrypt PIN login, demo login, JWT & guards
+│   │   ├── auth/                # Registration (region/locality/pincode), scrypt PIN login, demo login, JWT & guards
+│   │   ├── billing/             # Simulated commission ledger, refund reversals & settlement statements
+│   │   ├── brands/              # Brand identity, logo upload & multi-branch store locations
 │   │   ├── cart/                # Persistent customer cart grouped by store
 │   │   ├── chatbot/             # Live-DB chatbot controller, service & DTO
-│   │   ├── common/              # Shared types & scrypt PIN hashing helpers + spec
+│   │   ├── common/              # Shared domain types & scrypt PIN hashing helpers + spec
 │   │   ├── database/            # pg Pool / embedded PGlite adapter & Bengaluru demo seed service
 │   │   ├── demo/                # Health check & demo reset endpoints
 │   │   ├── feedback/            # Bilateral Customer & Retailer 1–5 star feedback endpoints
+│   │   ├── group-deals/         # Row-locked Neighbourhood Group Deals lifecycle & deal checkout
 │   │   ├── loyalty/             # Loyalty Coins ledger & atomic reward redemption
-│   │   ├── orders/              # Atomic split checkout, Payment Gateway, Loyalty Coin calc & prediction + spec
-│   │   ├── products/            # Catalog CRUD, Nearby Stock Radar, margin calculator & upload + spec
+│   │   ├── orders/              # Split checkout, phone callbacks/phone orders, Payment Gateway & prediction + spec
+│   │   ├── products/            # Catalog CRUD, Compare Shops, Reverse/Photo search adapter, Radar & upload + spec
+│   │   ├── promotions/          # Entitlement-gated brand/store promotion campaigns & eligible feed
 │   │   ├── requests/            # FIND IT FOR ME enquiries & retailer replies
-│   │   └── stores/              # Store listings by region, Store of the Day & promotions
+│   │   ├── saved/               # Customer saved products shortlist & recent search history
+│   │   ├── stores/              # Region/locality/pincode discovery (/api/locations, /api/stores) & store updates
+│   │   └── subscriptions/       # Simulated Monthly & 12-Month Annual plans, invoices & entitlements
 │   └── test/                    # PostgreSQL E2E test suite (app.e2e-spec.ts)
 ├── frontend/                    # React + TypeScript + Vite + Tailwind CSS web app
 │   ├── public/assets/products/  # 13 local SVG product illustrations
 │   ├── src/
 │   │   ├── api/client.ts        # Typed REST client (supports VITE_API_URL)
-│   │   ├── components/          # BrandHeader, BrandFooter, AuthModal, ChatbotWidget, FeedbackSection
+│   │   ├── components/          # BrandHeader, AuthModal, ChatbotWidget, FeedbackSection, Discovery/Extension Panels
 │   │   ├── pages/               # LandingPage, CustomerDashboard, RetailerDashboard
 │   │   ├── types.ts             # Frontend domain types
 │   │   └── vite-env.d.ts        # Vite env typings
@@ -98,7 +108,9 @@ Designed in Google Stitch (`projects/6047353098360636176`, design system `assets
 ├── supabase/migrations/
 │   ├── 001_localloop_schema.sql          # Tables, FK indexes & atomic PL/pgSQL stock functions
 │   ├── 002_supabase_rls_and_storage.sql  # Row Level Security policies & product-images bucket
-│   └── 003_localloop_v2_features.sql     # Regions, payment columns, Loyalty discounts & feedback RLS
+│   ├── 003_localloop_v2_features.sql     # Regions, payment columns, Loyalty discounts & feedback RLS
+│   ├── 004_localloop_extensions.sql      # Locality/pincode, saved, brands, promos, group deals, phone orders, billing & subs
+│   └── 005_localloop_extensions_rls.sql  # Row Level Security policies for all v3 extension tables
 ├── render.yaml                  # Render Web Service blueprint for backend
 ├── docker-compose.yml           # Optional local PostgreSQL 16 service
 ├── implement (1).md             # Implementation & database reference guide
@@ -111,9 +123,9 @@ Designed in Google Stitch (`projects/6047353098360636176`, design system `assets
 
 1. Open the Landing Page (`http://localhost:3000` or `http://localhost:5173`) and open **Ask LOCALLOOP** in the bottom-right corner to query Bangalore City / Bengaluru Rural stores, product stock, Payment options, or Loyalty Coin rules.
 2. Click **Demo Retailer Login (Nandi Provisions)** (Indiranagar, Bangalore City) or click **Register Shop**.
-3. Explore **Home**, **Next Month Prediction** (projected orders, revenue/profit, pickup ratio, SKU restock status), **Feedback**, and **Pricing & Tools**, or click **+ Add Product** in **Products**.
+3. Explore **Home**, **Next Month Prediction**, **Brand & Promos**, **Group Deals**, **Plan & Billing** (Simulated Billing & Commission Ledger), **Feedback**, and **Pricing & Tools**, inspect **Customer Phone Callbacks** or **Create Phone Order**, or click **+ Add Product** in **Products**.
 4. Click **Logout**, then click **Demo Customer Login** (`Karthik Subramanian`, starts with **42 Loyalty Coins** = `₹42`).
-5. On **Shop** or **Nearby Stock Radar**, filter by **All Bengaluru Regions**, **Bangalore City**, or **Bengaluru Rural**, add items from 1 or more stores to the **Split-Store Cart**, toggle **Use Loyalty Coins (`1 Coin = ₹1`)**, select **Credit Card / Debit Card / UPI / COD**, and click **Pay / Place Order**.
+5. On **Shop** or **Nearby Stock Radar**, filter by **Region**, **Locality**, and Category, try **Compare Shops** or **Search by Photo**, bookmark items to **Promos & Saved**, join a deal in **Group Deals**, request a callback via **Call Store**, add items from 1 or more stores to the **Split-Store Cart**, toggle **Use Loyalty Coins (`1 Coin = ₹1`)**, select **Credit Card / Debit Card / UPI / COD**, and click **Pay / Place Order**.
 6. Log back in as Retailer → **ACCEPT ORDER** → **MARK AS READY** → **MARK COMPLETED** (orders `>= ₹50` award `FLOOR(total / 50)` coins; single orders `>= ₹15,000` add `+100` bonus coins).
 7. Log back in as Customer → check **My Orders**, **Loyalty Coins**, and submit feedback in **Feedback**.
 8. Click **Reset Demo Data** on the Landing Page anytime to restore the clean `10`-store / `21`-product Bengaluru dataset.
@@ -138,7 +150,7 @@ npm install
 ### 2. Choose Database Mode
 
 #### Option A — Supabase / External PostgreSQL
-1. Run `001_localloop_schema.sql`, `002_supabase_rls_and_storage.sql`, and `003_localloop_v2_features.sql` from `supabase/migrations/` in order in your Supabase SQL Editor.
+1. Run `001_localloop_schema.sql`, `002_supabase_rls_and_storage.sql`, `003_localloop_v2_features.sql`, `004_localloop_extensions.sql`, and `005_localloop_extensions_rls.sql` from `supabase/migrations/` in order in your Supabase SQL Editor.
 2. Copy `backend/.env.example` to `backend/.env` and configure:
    - `DATABASE_URL` (use Supabase **Session pooler** URI on port `5432` for IPv4 networks, percent-encoding special password characters like `@` → `%40`)
    - `JWT_SECRET` (strong random secret)
@@ -147,14 +159,14 @@ npm install
    - Optional (for Supabase Storage image uploads): `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_STORAGE_BUCKET=product-images`
 
 #### Option B — Local PostgreSQL via Docker Compose
-1. Start Postgres 16 (automatically runs `001_localloop_schema.sql`):
+1. Start Postgres 16 (automatically runs `001_localloop_schema.sql` and `004_localloop_extensions.sql`):
    ```bash
    docker compose up -d
    ```
 2. In `backend/.env`, set `DATABASE_URL=postgresql://postgres:localloop_dev_password@localhost:5432/localloop`, `PG_SSL=false`, and `USE_EMBEDDED_PG=false`.
 
 #### Option C — Zero-Config Embedded PostgreSQL (Offline Preview)
-Uses embedded `@electric-sql/pglite` running `001_localloop_schema.sql` (resets on restart):
+Uses embedded `@electric-sql/pglite` running `001_localloop_schema.sql` + `004_localloop_extensions.sql` (resets on restart):
 
 ```powershell
 # PowerShell
@@ -189,10 +201,14 @@ Open **http://localhost:3000** (or **http://localhost:5173** in dev mode). Do no
 |---|---|---|
 | Health & Demo | `GET /api/health`, `POST /api/demo/reset` | Public |
 | Auth | `POST /api/auth/register/customer`, `POST /api/auth/register/retailer`, `POST /api/auth/login`, `POST /api/auth/demo/:role`, `GET /api/auth/me` | Public / Bearer JWT |
-| Stores | `GET /api/stores` (`?category=&region=`), `GET /api/stores/summary`, `PATCH /api/stores/mine` | Public / Retailer |
-| Products & Radar | `GET /api/products` (`?search=&category=&region=&storeId=&inStockOnly=`), `GET /api/products/radar` (`?search=&category=&region=`), `GET /api/products/mine`, `POST /api/products/pricing-preview`, `POST /api/products/upload`, `POST/PATCH/DELETE /api/products` | Public / Retailer |
+| Stores & Locations | `GET /api/locations`, `GET /api/stores` (`?category=&region=&locality=&pincode=&search=`), `GET /api/stores/summary`, `PATCH /api/stores/mine` | Public / Retailer |
+| Products, Compare & Photo Search | `GET /api/products`, `GET /api/products/radar`, `GET /api/products/compare`, `POST /api/products/reverse-search` (multipart `file`), `GET /api/products/mine`, `POST /api/products/pricing-preview`, `POST /api/products/upload`, `POST/PATCH/DELETE /api/products` | Public / Retailer |
+| Saved & History | `GET /api/saved`, `POST/DELETE /api/saved/:productId`, `GET/POST/DELETE /api/saved/recent-searches` | Customer |
+| Brands & Promos | `GET /api/brands`, `GET/PUT /api/brands/mine`, `POST /api/brands/mine/upload-logo`, `POST/DELETE /api/brands/mine/locations`, `GET /api/promotions/eligible`, `GET /api/promotions/mine`, `POST/PATCH /api/promotions`, `POST /api/promotions/:id/{submit,pause,click}` | Public / Retailer |
+| Group Deals | `GET /api/group-deals`, `GET /api/group-deals/mine`, `GET /api/group-deals/:id`, `POST /api/group-deals`, `POST /api/group-deals/:id/{join,cancel,checkout}`, `DELETE /api/group-deals/:id/leave` | Public / Customer / Retailer |
 | Cart | `GET /api/cart`, `POST /api/cart/items`, `PATCH/DELETE /api/cart/items/:productId`, `DELETE /api/cart` | Customer |
-| Orders & Prediction | `POST /api/orders/checkout` (`paymentMethod`, `paymentDetails`, `coinsToUse`), `GET /api/orders/customer`, `GET /api/orders/retailer`, `GET /api/orders/prediction`, `PATCH /api/orders/:id/status` | Customer / Retailer |
+| Orders, Phone & Prediction | `POST /api/orders/checkout`, `POST /api/orders/phone-order`, `POST /api/orders/callbacks`, `GET /api/orders/callbacks/mine`, `PATCH /api/orders/callbacks/:id`, `GET /api/orders/customer`, `GET /api/orders/retailer`, `GET /api/orders/prediction`, `PATCH /api/orders/:id/status` | Customer / Retailer |
+| Subscriptions & Billing | `GET /api/subscriptions/plans`, `GET /api/subscriptions/mine`, `POST /api/subscriptions/{checkout,cancel-renewal,renew}`, `GET /api/retailer/billing/{summary,ledger,statements}`, `POST /api/retailer/billing/statements/generate`, `POST /api/retailer/billing/refund/:orderId` | Public / Retailer |
 | Find It For Me | `GET /api/requests`, `POST /api/requests`, `POST /api/requests/:id/replies`, `POST /api/requests/:id/select-reply/:replyId` | Customer / Retailer |
 | Loyalty Coins | `GET /api/loyalty`, `POST /api/loyalty/redeem` | Customer |
 | Feedback | `GET /api/feedback`, `POST /api/feedback` | Customer & Retailer |
@@ -222,7 +238,7 @@ npm run typecheck
 # Backend unit tests (pricing.util.spec.ts, password.util.spec.ts, orders.logic.spec.ts)
 npm test
 
-# PostgreSQL E2E tests (runs against embedded PGlite + 001_localloop_schema.sql)
+# PostgreSQL E2E tests (runs against embedded PGlite + 001 & 004 migrations)
 npm run test:e2e
 
 # Production builds (backend + frontend)
@@ -233,4 +249,4 @@ npm run build
 
 ## Disclaimer
 
-All sample stores, products, and customer accounts seeded by the demo script are fictional data for educational and prototyping demonstrations. Checkout and payment authorization are simulated and no real financial transactions are processed.
+All sample stores, products, brands, and customer accounts seeded by the demo script are fictional data for educational and prototyping demonstrations. Checkout payment authorization, retailer subscription billing (`Simulated Billing (Demo Mode)`), and commission settlement ledgers (`Simulated Settlement Ledger (Demo Mode)`) are simulated locally without charging payment cards or settling bank transfers. Photo/reverse search runs against local image metadata/keywords via `LocalMetadataVisionAdapter` (`providerConfigured: false`) unless an external vision provider is configured.

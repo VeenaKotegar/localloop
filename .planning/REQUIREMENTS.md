@@ -14,3 +14,13 @@
 | REQ-10 | Bilateral Feedback Form for Customer & Retailer (`GET/POST /api/feedback`) | Done | Phase 2 |
 | REQ-11 | Interactive Chrome DevTools desktop UI walkthrough | Pending (`DevToolsActivePort` required) | Phase 3 |
 | REQ-12 | Deployed Render + Vercel E2E verification & CodeRabbit review pass | Pending | Phase 3 |
+| REQ-13 | Region, locality & pincode discovery across stores, products & radar | Done | Phase 4 |
+| REQ-14 | Multi-shop product comparison (`Pack:` vs `Variant differs:`) | Done | Phase 4 |
+| REQ-15 | Reverse / Photo search swappable adapter (`LocalMetadataVisionAdapter`) | Done | Phase 4 |
+| REQ-16 | Customer saved products shortlist & recent search history (`SavedModule`) | Done | Phase 4 |
+| REQ-17 | Brand identity, logo upload & multi-branch store mapping (`BrandsModule`) | Done | Phase 4 |
+| REQ-18 | Targeted promotion campaigns with entitlement checks (`PromotionsModule`) | Done | Phase 4 |
+| REQ-19 | Concurrency-locked Neighbourhood Group Deals (`GroupDealsModule`) | Done | Phase 4 |
+| REQ-20 | Phone-call ordering & callback inbox (`order_source = 'PHONE'`) | Done | Phase 4 |
+| REQ-21 | Simulated delivery commission ledger, refunds & settlement statements (`BillingModule`) | Done | Phase 4 |
+| REQ-22 | Monthly & 12-month annual simulated subscription plans (`SubscriptionsModule`) | Done | Phase 4 |

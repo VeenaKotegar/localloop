@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useMemo, useState, type ChangeEvent, type FormEvent } from 'react';
 import {
   AlertTriangle,
+  BadgeCheck,
   BarChart3,
   BellRing,
+  Building2,
   Calculator,
   CheckCircle2,
   Edit3,
@@ -13,6 +15,7 @@ import {
   Megaphone,
   MessageSquare,
   Package,
+  Phone,
   PlusCircle,
   ReceiptText,
   ShoppingBag,
@@ -27,19 +30,33 @@ import {
 } from 'lucide-react';
 import { BrandFooter, BrandHeader } from '../components/BrandHeader';
 import { FeedbackSection } from '../components/FeedbackSection';
+import {
+  RetailerBrandAndPromosTab,
+  RetailerGroupDealsTab,
+  RetailerSubscriptionsAndBillingTab,
+} from '../components/RetailerExtensionsTabs';
 import { api, ApiError, resolveMediaUrl } from '../api/client';
 import type {
   AuthUser,
+  BillingSummary,
+  BrandProfile,
   FeedbackOverview,
   FindRequest,
+  GroupDeal,
   NextMonthPrediction,
   Order,
+  OrderMode,
   OrderStatus,
+  PhoneCallback,
+  PlatformLedgerEntry,
+  PromotionCampaign,
   RetailerInventoryOverview,
   RetailerOrdersSummary,
   RetailerProduct,
+  RetailerSettlement,
   StoreCategory,
   StoreSummary,
+  SubscriptionOverview,
 } from '../types';
 
 type RetailerTab =
@@ -50,6 +67,9 @@ type RetailerTab =
   | 'pricing'
   | 'demand'
   | 'prediction'
+  | 'brand-promos'
+  | 'deals'
+  | 'billing'
   | 'feedback';
 
 const CATEGORIES: readonly StoreCategory[] = [
@@ -112,6 +132,19 @@ export function RetailerDashboard({ user, onLogout }: RetailerDashboardProps) {
   const [requests, setRequests] = useState<FindRequest[]>([]);
   const [prediction, setPrediction] = useState<NextMonthPrediction | null>(null);
   const [feedback, setFeedback] = useState<FeedbackOverview | null>(null);
+  const [brand, setBrand] = useState<BrandProfile | null>(null);
+  const [promotions, setPromotions] = useState<PromotionCampaign[]>([]);
+  const [groupDeals, setGroupDeals] = useState<GroupDeal[]>([]);
+  const [subOverview, setSubOverview] = useState<SubscriptionOverview | null>(null);
+  const [billingSummary, setBillingSummary] = useState<BillingSummary | null>(null);
+  const [billingLedger, setBillingLedger] = useState<PlatformLedgerEntry[]>([]);
+  const [billingStatements, setBillingStatements] = useState<RetailerSettlement[]>([]);
+  const [callbacks, setCallbacks] = useState<PhoneCallback[]>([]);
+
+  const [phoneCust, setPhoneCust] = useState('9876500001');
+  const [phoneProdId, setPhoneProdId] = useState('');
+  const [phoneQty, setPhoneQty] = useState('1');
+  const [phoneMode, setPhoneMode] = useState<OrderMode>('Pickup');
 
   const [orderFilter, setOrderFilter] = useState<'All' | OrderStatus>('All');
   const [productSearch, setProductSearch] = useState('');
@@ -145,19 +178,36 @@ export function RetailerDashboard({ user, onLogout }: RetailerDashboardProps) {
 
   const refreshAll = useCallback(async () => {
     try {
-      const [inv, ord, stores, reqs, pred, fb] = await Promise.all([
-        api.getMyInventory(),
-        api.getRetailerOrders(),
-        api.listStores(),
-        api.listRequests(),
-        api.getRetailerPrediction(),
-        api.getFeedback(),
-      ]);
+      const [inv, ord, stores, reqs, pred, fb, br, promos, deals, sub, bSum, bLedg, bStl, cbs] =
+        await Promise.all([
+          api.getMyInventory(),
+          api.getRetailerOrders(),
+          api.listStores(),
+          api.listRequests(),
+          api.getRetailerPrediction(),
+          api.getFeedback(),
+          api.getMyBrand(),
+          api.listMyPromotions(),
+          api.listMyGroupDeals(),
+          api.getSubscriptionOverview(),
+          api.getBillingSummary(),
+          api.getBillingLedger(),
+          api.getBillingStatements(),
+          api.listPhoneCallbacks(),
+        ]);
       setInventory(inv);
       setOrdersData(ord);
       setRequests(reqs);
       setPrediction(pred);
       setFeedback(fb);
+      setBrand(br);
+      setPromotions(promos);
+      setGroupDeals(deals);
+      setSubOverview(sub);
+      setBillingSummary(bSum);
+      setBillingLedger(bLedg);
+      setBillingStatements(bStl);
+      setCallbacks(cbs);
       const mine = stores.find((s) => s.id === user.storeId) ?? null;
       setStoreInfo(mine);
       if (mine) {
@@ -433,6 +483,9 @@ export function RetailerDashboard({ user, onLogout }: RetailerDashboardProps) {
                   ['pricing', 'Pricing & Tools', Calculator],
                   ['demand', `Demand (${openRequestsCount})`, Megaphone],
                   ['prediction', 'Next Month Prediction', BarChart3],
+                  ['brand-promos', 'Brand & Promos', Building2],
+                  ['deals', 'Group Deals', Users],
+                  ['billing', 'Plan & Billing', BadgeCheck],
                   ['feedback', 'Feedback', MessageSquare],
                 ] as const
               ).map(([id, label, Icon]) => (
@@ -872,6 +925,118 @@ export function RetailerDashboard({ user, onLogout }: RetailerDashboardProps) {
                 ))}
               </div>
             )}
+
+            {/* Phone Callbacks & Manual Phone Order */}
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 pt-4">
+              <div className="lg:col-span-6 bg-surface-container-lowest border border-outline-variant rounded-2xl p-5 space-y-3">
+                <div className="flex items-center gap-2">
+                  <Phone className="w-4 h-4 text-primary-container" />
+                  <h2 className="font-headline font-bold text-base text-on-surface">
+                    Customer Phone Callbacks ({callbacks.length})
+                  </h2>
+                </div>
+                {callbacks.length === 0 ? (
+                  <p className="text-xs text-on-surface-variant">No pending customer callback requests.</p>
+                ) : (
+                  <div className="space-y-2">
+                    {callbacks.map((cb) => (
+                      <div
+                        key={cb.id}
+                        className="p-3 rounded-xl bg-surface-container-low flex items-center justify-between gap-2 text-xs"
+                      >
+                        <div>
+                          <p className="font-bold text-on-surface">
+                            {cb.customerName} ({cb.customerPhone}) · {cb.status}
+                          </p>
+                          <p className="text-on-surface-variant">{cb.notes}</p>
+                        </div>
+                        {cb.status === 'Requested' && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              void api.updatePhoneCallback(cb.id, 'CalledBack').then(refreshAll)
+                            }
+                            className="px-2.5 py-1 rounded-lg bg-secondary-container text-primary-container font-bold shrink-0"
+                          >
+                            Mark Called
+                          </button>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <form
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  const chosenProd = phoneProdId || inventory?.products[0]?.id;
+                  if (!chosenProd) return;
+                  try {
+                    const ord = await api.createPhoneOrder({
+                      customerPhone: phoneCust.trim(),
+                      mode: phoneMode,
+                      address: phoneMode === 'Delivery' ? 'Customer phone delivery address' : undefined,
+                      items: [{ productId: chosenProd, qty: Math.max(1, Number(phoneQty) || 1) }],
+                    });
+                    showToast('ok', `Created Phone Order ${ord.orderCode} (reserves stock atomically)`);
+                    await refreshAll();
+                  } catch (err) {
+                    showToast('err', err instanceof ApiError ? err.message : 'Phone order failed');
+                  }
+                }}
+                className="lg:col-span-6 bg-surface-container-lowest border border-outline-variant rounded-2xl p-5 space-y-3"
+              >
+                <div className="flex items-center gap-2">
+                  <Phone className="w-4 h-4 text-tertiary-container" />
+                  <h2 className="font-headline font-bold text-base text-on-surface">
+                    Create Phone Order (Manual POS)
+                  </h2>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <input
+                    required
+                    pattern="[0-9]{10}"
+                    value={phoneCust}
+                    onChange={(e) => setPhoneCust(e.target.value)}
+                    placeholder="Customer 10-digit phone"
+                    className="px-3 py-2 rounded-lg border border-outline-variant text-xs tabular-nums"
+                  />
+                  <select
+                    value={phoneProdId || inventory?.products[0]?.id || ''}
+                    onChange={(e) => setPhoneProdId(e.target.value)}
+                    className="px-3 py-2 rounded-lg border border-outline-variant text-xs bg-surface"
+                  >
+                    {(inventory?.products ?? []).map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.name} (₹{p.price})
+                      </option>
+                    ))}
+                  </select>
+                  <input
+                    type="number"
+                    min={1}
+                    value={phoneQty}
+                    onChange={(e) => setPhoneQty(e.target.value)}
+                    className="px-3 py-2 rounded-lg border border-outline-variant text-xs tabular-nums"
+                  />
+                  <select
+                    value={phoneMode}
+                    onChange={(e) => setPhoneMode(e.target.value as OrderMode)}
+                    className="px-3 py-2 rounded-lg border border-outline-variant text-xs bg-surface"
+                  >
+                    <option value="Pickup">Pickup</option>
+                    <option value="Delivery">Delivery (+₹25)</option>
+                  </select>
+                </div>
+                <button
+                  type="submit"
+                  className="px-4 py-2 rounded-xl bg-primary-container text-on-primary text-xs font-bold"
+                >
+                  Log Phone Order
+                </button>
+              </form>
+            </div>
           </section>
         )}
 
@@ -1307,6 +1472,40 @@ export function RetailerDashboard({ user, onLogout }: RetailerDashboardProps) {
           </section>
         )}
 
+        {/* TAB: BRAND & PROMOTIONS */}
+        {tab === 'brand-promos' && (
+          <RetailerBrandAndPromosTab
+            brand={brand}
+            promotions={promotions}
+            products={inventory?.products ?? []}
+            defaultCategory={storeInfo?.category ?? 'Grocery'}
+            onRefresh={refreshAll}
+            onToast={showToast}
+          />
+        )}
+
+        {/* TAB: GROUP DEALS */}
+        {tab === 'deals' && (
+          <RetailerGroupDealsTab
+            deals={groupDeals}
+            products={inventory?.products ?? []}
+            onRefresh={refreshAll}
+            onToast={showToast}
+          />
+        )}
+
+        {/* TAB: SUBSCRIPTIONS & BILLING */}
+        {tab === 'billing' && (
+          <RetailerSubscriptionsAndBillingTab
+            subscriptionOverview={subOverview}
+            billingSummary={billingSummary}
+            ledger={billingLedger}
+            statements={billingStatements}
+            onRefresh={refreshAll}
+            onToast={showToast}
+          />
+        )}
+
         {/* TAB 8: FEEDBACK (RETAILER END) */}
         {tab === 'feedback' && (
           <section className="space-y-4">
@@ -1542,13 +1741,16 @@ function OrderInboxCard({
               {order.customerName}
             </h2>
             <p className="text-xs text-on-surface-variant tabular-nums">
-              Order #{order.orderCode} • {order.mode} ({order.address})
+              Order #{order.orderCode} • {order.orderSource} • {order.mode} ({order.address})
             </p>
             <p className="text-[11px] font-semibold text-primary-container mt-0.5 tabular-nums">
               Payment: {order.paymentMethod} ({order.paymentStatus})
               {order.paymentReference ? ` · ${order.paymentReference}` : ''}
               {order.coinsRedeemed > 0
                 ? ` · ${order.coinsRedeemed} Loyalty Coins used`
+                : ''}
+              {order.commissionAmount > 0
+                ? ` · Sim. Commission ₹${order.commissionAmount}`
                 : ''}
             </p>
           </div>

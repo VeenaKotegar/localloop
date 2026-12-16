@@ -18,6 +18,18 @@ Compatible with **Ralph Loop for Antigravity** (`PRD.md` task loop) and **GSD** 
 
 ---
 
+## Completed Extensions (v3 Verified)
+
+- [x] **Region, Locality & Pincode Discovery**: `GET /api/locations` plus `locality`/`pincode`/`search` filters across `/api/stores`, `/api/products`, and `/api/products/radar` alongside a locality selector in [CustomerDashboard.tsx](frontend/src/pages/CustomerDashboard.tsx).
+- [x] **Multi-Shop Product Comparison & Reverse/Photo Search Adapter**: `GET /api/products/compare` + `CompareModal` with explicit `Pack:` / `Variant differs:` differentiation, and `POST /api/products/reverse-search` (`LocalMetadataVisionAdapter` (`providerConfigured: false`) with fallback to search / Find It For Me) in [CustomerDiscoveryPanels.tsx](frontend/src/components/CustomerDiscoveryPanels.tsx).
+- [x] **Saved Shortlist & Recent Searches**: `SavedModule` (`customer_saved_products`, `customer_recent_searches`), customer-scoped endpoints (`/api/saved/*`), and bookmarking/re-run UI in [CustomerExtensionsTabs.tsx](frontend/src/components/CustomerExtensionsTabs.tsx).
+- [x] **Brand Profiles, Multi-Branch Locations & Promotion Campaigns**: `BrandsModule` & `PromotionsModule` supporting brand logos, branch mapping across regions without pooling inventory, entitlement-checked activation, and customer promo browsing in [RetailerExtensionsTabs.tsx](frontend/src/components/RetailerExtensionsTabs.tsx).
+- [x] **Neighbourhood Group Deals**: `GroupDealsModule` using PostgreSQL `FOR UPDATE` locks on join/leave/auto-expiry, transitioning to `Successful` at `min_qty` and unlocking discounted checkout (`order_source = 'GROUP_DEAL'`).
+- [x] **Phone-Call Ordering & Callbacks**: `CallStoreModal` (`tel:` + clipboard + `POST /api/orders/callbacks`), retailer callback status workflow (`GET /api/orders/callbacks/mine`, `PATCH /api/orders/callbacks/:id`), and atomic `POST /api/orders/phone-order` (`order_source = 'PHONE'`).
+- [x] **Simulated Delivery Billing Ledger & Subscription Plans (Monthly & Annual)**: `BillingModule` (`ORDER_CREDIT`, `COMMISSION_DEBIT` on Delivery orders, `REFUND_REVERSAL`, payout statements) and `SubscriptionsModule` (Free / Standard / Premium × Monthly & 12-Month Annual with server-enforced promotion/deal slot limits), clearly labelled *Simulated Billing (Demo Mode)* / *Simulated Settlement Ledger (Demo Mode)*.
+
+---
+
 ## Upcoming Verification & Release Tasks (Ralph Loop Backlog)
 
 - [ ] **Desktop Browser Interactive Walkthrough (Chrome DevTools)**: With Chrome remote debugging active (`DevToolsActivePort` present), run end-to-end UI click verification across Landing, Chatbot, Retailer Next Month Prediction, Feedback, Payment Gateway, Region filters, and Loyalty Coins flows.

@@ -3,6 +3,18 @@ import { DatabaseService } from '../database/database.service';
 import { UpdateStoreDto } from './stores.dto';
 import type { Region, StoreCategory } from '../common/types';
 
+export interface LocationEntryView {
+  region: Region;
+  locality: string;
+  pincode: string;
+  storeCount: number;
+}
+
+export interface LocationsCatalogView {
+  regions: Region[];
+  locations: LocationEntryView[];
+}
+
 export interface StoreSummaryView {
   id: string;
   name: string;
@@ -63,7 +75,13 @@ export class StoresService {
     };
   }
 
-  async listStores(category?: string, region?: string): Promise<StoreSummaryView[]> {
+  async listStores(
+    category?: string,
+    region?: string,
+    locality?: string,
+    pincode?: string,
+    search?: string,
+  ): Promise<StoreSummaryView[]> {
     const conditions: string[] = [];
     const params: unknown[] = [];
 
@@ -74,6 +92,18 @@ export class StoresService {
     if (region && region !== 'All') {
       params.push(region);
       conditions.push(`s.region = $${params.length}`);
+    }
+    if (locality && locality !== 'All' && locality.trim()) {
+      params.push(`%${locality.trim()}%`);
+      conditions.push(`s.locality ILIKE $${params.length}`);
+    }
+    if (pincode && pincode.trim()) {
+      params.push(pincode.trim());
+      conditions.push(`s.pincode = $${params.length}`);
+    }
+    if (search && search.trim()) {
+      params.push(`%${search.trim()}%`);
+      conditions.push(`(s.name ILIKE $${params.length} OR s.locality ILIKE $${params.length} OR COALESCE(s.offer, '') ILIKE $${params.length})`);
     }
 
     const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
@@ -106,6 +136,36 @@ export class StoresService {
       bengaluruRuralShops: stores.filter((s) => s.region === 'Bengaluru Rural').length,
       featuredLocality: storeOfTheDay?.locality ?? 'Indiranagar, Bangalore City',
       storeOfTheDay,
+    };
+  }
+
+  async getLocationsCatalog(): Promise<LocationsCatalogView> {
+    const res = await this.db.query<{
+      region: Region;
+      locality: string;
+      pincode: string;
+      store_count: string | number;
+    }>(
+      `SELECT region, locality, pincode, COUNT(*)::int AS store_count
+       FROM stores
+       GROUP BY region, locality, pincode
+       ORDER BY region ASC, locality ASC, pincode ASC`,
+    );
+
+    const regionsSet = new Set<Region>(['Bangalore City', 'Bengaluru Rural']);
+    const locations: LocationEntryView[] = res.rows.map((r) => {
+      regionsSet.add(r.region);
+      return {
+        region: r.region,
+        locality: r.locality,
+        pincode: r.pincode,
+        storeCount: Number(r.store_count),
+      };
+    });
+
+    return {
+      regions: Array.from(regionsSet),
+      locations,
     };
   }
 

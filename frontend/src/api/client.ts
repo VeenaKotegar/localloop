@@ -1,11 +1,16 @@
 import type {
   AuthResponse,
   AuthUser,
+  BillingSummary,
+  BrandProfile,
+  CampaignType,
   CartSummary,
   ChatbotResponse,
   FeedbackCategory,
   FeedbackOverview,
   FindRequest,
+  GroupDeal,
+  LocationsCatalog,
   LoyaltyPassport,
   MarketplaceSummary,
   NextMonthPrediction,
@@ -13,14 +18,24 @@ import type {
   OrderMode,
   PaymentDetailsInput,
   PaymentMethod,
+  PhoneCallback,
+  PlatformLedgerEntry,
   Product,
+  ProductComparisonView,
+  PromotionCampaign,
   RedeemResult,
   Region,
   RetailerInventoryOverview,
   RetailerOrdersSummary,
   RetailerProduct,
+  RetailerSettlement,
+  ReverseSearchView,
+  SavedDiscoveryOverview,
+  RecentSearchItem,
   StoreCategory,
   StoreSummary,
+  SubscriptionOverview,
+  SubscriptionPlan,
   UserRole,
 } from '../types';
 
@@ -100,10 +115,18 @@ async function requestJson<T>(
 
 export const api = {
   getSummary: () => requestJson<MarketplaceSummary>('/api/stores/summary'),
-  listStores: (category?: string, region?: Region | 'All') => {
+  getLocations: () => requestJson<LocationsCatalog>('/api/locations'),
+  listStores: (
+    category?: string,
+    region?: Region | 'All',
+    locality?: string,
+    pincode?: string,
+  ) => {
     const query = new URLSearchParams();
     if (category && category !== 'All') query.set('category', category);
     if (region && region !== 'All') query.set('region', region);
+    if (locality && locality !== 'All' && locality.trim()) query.set('locality', locality.trim());
+    if (pincode && pincode.trim()) query.set('pincode', pincode.trim());
     const qs = query.toString();
     return requestJson<StoreSummary[]>(qs ? `/api/stores?${qs}` : '/api/stores');
   },
@@ -158,6 +181,8 @@ export const api = {
     search?: string;
     category?: string;
     region?: Region | 'All';
+    locality?: string;
+    pincode?: string;
     storeId?: string;
     inStockOnly?: boolean;
   }) => {
@@ -169,20 +194,67 @@ export const api = {
     if (params?.region && params.region !== 'All') {
       query.set('region', params.region);
     }
+    if (params?.locality && params.locality !== 'All' && params.locality.trim()) {
+      query.set('locality', params.locality.trim());
+    }
+    if (params?.pincode && params.pincode.trim()) {
+      query.set('pincode', params.pincode.trim());
+    }
     if (params?.storeId) query.set('storeId', params.storeId);
     if (params?.inStockOnly) query.set('inStockOnly', 'true');
     const qs = query.toString();
     return requestJson<Product[]>(qs ? `/api/products?${qs}` : '/api/products');
   },
-  getRadar: (search?: string, category?: string, region?: Region | 'All') => {
+  getRadar: (
+    search?: string,
+    category?: string,
+    region?: Region | 'All',
+    locality?: string,
+    pincode?: string,
+  ) => {
     const query = new URLSearchParams();
     if (search) query.set('search', search);
     if (category && category !== 'All') query.set('category', category);
     if (region && region !== 'All') query.set('region', region);
+    if (locality && locality !== 'All' && locality.trim()) query.set('locality', locality.trim());
+    if (pincode && pincode.trim()) query.set('pincode', pincode.trim());
     const qs = query.toString();
     return requestJson<Product[]>(
       qs ? `/api/products/radar?${qs}` : '/api/products/radar',
     );
+  },
+  compareProducts: (params: {
+    search?: string;
+    productId?: string;
+    region?: Region | 'All';
+    locality?: string;
+    includeOutOfStock?: boolean;
+    sort?: 'lowest_price' | 'nearest' | 'highest_stock' | 'rating';
+  }) => {
+    const query = new URLSearchParams();
+    if (params.search) query.set('search', params.search);
+    if (params.productId) query.set('productId', params.productId);
+    if (params.region && params.region !== 'All') query.set('region', params.region);
+    if (params.locality && params.locality !== 'All') query.set('locality', params.locality);
+    if (params.includeOutOfStock) query.set('includeOutOfStock', 'true');
+    if (params.sort) query.set('sort', params.sort);
+    return requestJson<ProductComparisonView>(`/api/products/compare?${query.toString()}`);
+  },
+  reverseSearch: (payload: {
+    file?: File;
+    hint?: string;
+    region?: Region | 'All';
+    locality?: string;
+  }) => {
+    const fd = new FormData();
+    if (payload.file) fd.append('file', payload.file);
+    if (payload.hint) fd.append('hint', payload.hint);
+    if (payload.region && payload.region !== 'All') fd.append('region', payload.region);
+    if (payload.locality && payload.locality !== 'All') fd.append('locality', payload.locality);
+    return requestJson<ReverseSearchView>('/api/products/reverse-search', {
+      method: 'POST',
+      body: fd,
+    });
   },
   getMyInventory: () =>
     requestJson<RetailerInventoryOverview>('/api/products/mine'),
@@ -326,6 +398,198 @@ export const api = {
 
   askChatbot: (payload: { message: string; region?: Region | 'All' }) =>
     requestJson<ChatbotResponse>('/api/chatbot/message', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  // Saved products & recent searches
+  getSavedOverview: () => requestJson<SavedDiscoveryOverview>('/api/saved'),
+  saveProduct: (productId: string) =>
+    requestJson<SavedDiscoveryOverview>(`/api/saved/${productId}`, { method: 'POST' }),
+  removeSavedProduct: (productId: string) =>
+    requestJson<SavedDiscoveryOverview>(`/api/saved/${productId}`, { method: 'DELETE' }),
+  recordRecentSearch: (payload: {
+    query: string;
+    category?: string;
+    region?: string;
+    locality?: string;
+  }) =>
+    requestJson<RecentSearchItem[]>('/api/saved/recent-searches', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  clearRecentSearches: () =>
+    requestJson<{ cleared: true }>('/api/saved/recent-searches', { method: 'DELETE' }),
+
+  // Brands & locations
+  listPublicBrands: () => requestJson<BrandProfile[]>('/api/brands'),
+  getMyBrand: () => requestJson<BrandProfile | null>('/api/brands/mine'),
+  upsertMyBrand: (payload: {
+    name: string;
+    description?: string;
+    category: StoreCategory;
+    logoUrl?: string;
+    contactPhone?: string;
+    websiteUrl?: string;
+  }) =>
+    requestJson<BrandProfile>('/api/brands/mine', {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    }),
+  uploadBrandLogo: (file: File) => {
+    const fd = new FormData();
+    fd.append('file', file);
+    return requestJson<{ imageUrl: string; storage: string }>('/api/brands/mine/upload-logo', {
+      method: 'POST',
+      body: fd,
+    });
+  },
+  addBrandLocation: (payload: {
+    branchName: string;
+    region: Region;
+    locality: string;
+    pincode: string;
+    phone?: string;
+  }) =>
+    requestJson<BrandProfile>('/api/brands/mine/locations', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  removeBrandLocation: (id: string) =>
+    requestJson<BrandProfile>(`/api/brands/mine/locations/${id}`, { method: 'DELETE' }),
+
+  // Promotion campaigns
+  listEligiblePromotions: (params?: {
+    region?: Region | 'All';
+    locality?: string;
+    pincode?: string;
+  }) => {
+    const query = new URLSearchParams();
+    if (params?.region && params.region !== 'All') query.set('region', params.region);
+    if (params?.locality && params.locality !== 'All') query.set('locality', params.locality);
+    if (params?.pincode) query.set('pincode', params.pincode);
+    const qs = query.toString();
+    return requestJson<PromotionCampaign[]>(
+      qs ? `/api/promotions/eligible?${qs}` : '/api/promotions/eligible',
+    );
+  },
+  listMyPromotions: () => requestJson<PromotionCampaign[]>('/api/promotions/mine'),
+  createPromotion: (payload: {
+    title: string;
+    description?: string;
+    campaignType: CampaignType;
+    targetRegion: Region | 'All';
+    targetLocality?: string;
+    targetPincode?: string;
+    budget?: number;
+    endsAt: string;
+    productId?: string;
+  }) =>
+    requestJson<PromotionCampaign>('/api/promotions', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  submitPromotion: (id: string) =>
+    requestJson<PromotionCampaign>(`/api/promotions/${id}/submit`, { method: 'POST' }),
+  pausePromotion: (id: string) =>
+    requestJson<PromotionCampaign>(`/api/promotions/${id}/pause`, { method: 'POST' }),
+
+  // Neighbourhood group deals
+  listGroupDeals: (params?: { region?: Region | 'All'; locality?: string; search?: string }) => {
+    const query = new URLSearchParams();
+    if (params?.region && params.region !== 'All') query.set('region', params.region);
+    if (params?.locality && params.locality !== 'All') query.set('locality', params.locality);
+    if (params?.search) query.set('search', params.search);
+    const qs = query.toString();
+    return requestJson<GroupDeal[]>(qs ? `/api/group-deals?${qs}` : '/api/group-deals');
+  },
+  listMyGroupDeals: () => requestJson<GroupDeal[]>('/api/group-deals/mine'),
+  createGroupDeal: (payload: {
+    productId: string;
+    title: string;
+    dealPrice: number;
+    minQty: number;
+    maxQty: number;
+    mode: OrderMode;
+    endsAt: string;
+  }) =>
+    requestJson<GroupDeal>('/api/group-deals', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  joinGroupDeal: (id: string, qty: number) =>
+    requestJson<GroupDeal>(`/api/group-deals/${id}/join`, {
+      method: 'POST',
+      body: JSON.stringify({ qty }),
+    }),
+  leaveGroupDeal: (id: string) =>
+    requestJson<GroupDeal>(`/api/group-deals/${id}/leave`, { method: 'DELETE' }),
+  cancelGroupDeal: (id: string) =>
+    requestJson<GroupDeal>(`/api/group-deals/${id}/cancel`, { method: 'POST' }),
+  checkoutGroupDeal: (
+    id: string,
+    payload: {
+      paymentMethod?: PaymentMethod;
+      paymentDetails?: PaymentDetailsInput;
+      coinsToUse?: number;
+      address?: string;
+    },
+  ) =>
+    requestJson<{ orderId: string; orderCode: string; total: number }>(
+      `/api/group-deals/${id}/checkout`,
+      {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      },
+    ),
+
+  // Subscriptions & billing
+  listSubscriptionPlans: () => requestJson<SubscriptionPlan[]>('/api/subscriptions/plans'),
+  getSubscriptionOverview: () => requestJson<SubscriptionOverview>('/api/subscriptions/mine'),
+  checkoutSubscription: (payload: {
+    planCode: string;
+    paymentMethod?: 'Credit Card' | 'Debit Card' | 'UPI';
+    paymentDetails?: PaymentDetailsInput;
+  }) =>
+    requestJson<SubscriptionOverview>('/api/subscriptions/checkout', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  cancelSubscriptionRenewal: () =>
+    requestJson<SubscriptionOverview>('/api/subscriptions/cancel-renewal', { method: 'POST' }),
+  renewSubscription: () =>
+    requestJson<SubscriptionOverview>('/api/subscriptions/renew', { method: 'POST' }),
+
+  getBillingSummary: () => requestJson<BillingSummary>('/api/retailer/billing/summary'),
+  getBillingLedger: () => requestJson<PlatformLedgerEntry[]>('/api/retailer/billing/ledger'),
+  getBillingStatements: () => requestJson<RetailerSettlement[]>('/api/retailer/billing/statements'),
+  generateBillingStatement: () =>
+    requestJson<RetailerSettlement>('/api/retailer/billing/statements/generate', { method: 'POST' }),
+  recordBillingRefund: (orderId: string) =>
+    requestJson<PlatformLedgerEntry[]>(`/api/retailer/billing/refund/${orderId}`, {
+      method: 'POST',
+    }),
+
+  // Phone callbacks & phone orders
+  requestPhoneCallback: (payload: { storeId: string; notes?: string }) =>
+    requestJson<PhoneCallback>('/api/orders/callbacks', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  listPhoneCallbacks: () => requestJson<PhoneCallback[]>('/api/orders/callbacks/mine'),
+  updatePhoneCallback: (id: string, status: 'CalledBack' | 'Converted' | 'Closed') =>
+    requestJson<{ id: string; status: string }>(`/api/orders/callbacks/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ status }),
+    }),
+  createPhoneOrder: (payload: {
+    customerPhone: string;
+    mode: OrderMode;
+    address?: string;
+    callbackId?: string;
+    items: Array<{ productId: string; qty: number }>;
+  }) =>
+    requestJson<Order>('/api/orders/phone-order', {
       method: 'POST',
       body: JSON.stringify(payload),
     }),

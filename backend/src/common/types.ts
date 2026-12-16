@@ -16,6 +16,42 @@ export type PaymentMethod = 'Credit Card' | 'Debit Card' | 'COD' | 'UPI';
 
 export type PaymentStatus = 'Pending' | 'Paid' | 'Refunded';
 
+export type OrderSource = 'WEB' | 'PHONE' | 'GROUP_DEAL';
+
+export type CampaignType =
+  | 'NewBrandLaunch'
+  | 'BranchExpansion'
+  | 'StorePromo'
+  | 'ProductSpotlight';
+
+export type PromotionStatus =
+  | 'Draft'
+  | 'PendingApproval'
+  | 'Scheduled'
+  | 'Active'
+  | 'Paused'
+  | 'Completed'
+  | 'Rejected';
+
+export type GroupDealStatus = 'Open' | 'Successful' | 'Expired' | 'Cancelled';
+
+export type SubscriptionTier = 'Free' | 'Standard' | 'Premium';
+
+export type SubscriptionPeriod = 'Monthly' | 'Annual';
+
+export type SubscriptionStatus =
+  | 'Trial'
+  | 'Active'
+  | 'PastDue'
+  | 'Expired'
+  | 'Cancelled';
+
+export type LedgerEntryType =
+  | 'ORDER_CREDIT'
+  | 'COMMISSION_DEBIT'
+  | 'REFUND_REVERSAL'
+  | 'SETTLEMENT_PAYOUT';
+
 export type OrderStatus =
   | 'Pending'
   | 'Accepted'

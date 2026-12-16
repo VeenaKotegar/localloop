@@ -1,9 +1,12 @@
 import { Type } from 'class-transformer';
 import {
+  ArrayMinSize,
+  IsArray,
   IsIn,
   IsInt,
   IsOptional,
   IsString,
+  IsUUID,
   Matches,
   Min,
   ValidateNested,
@@ -65,4 +68,50 @@ export class UpdateOrderStatusDto {
   @IsOptional()
   @IsString()
   rejectionReason?: string;
+}
+
+export class RequestCallbackDto {
+  @IsUUID()
+  storeId!: string;
+
+  @IsOptional()
+  @IsString()
+  notes?: string;
+}
+
+export class UpdateCallbackStatusDto {
+  @IsIn(['CalledBack', 'Converted', 'Closed'])
+  status!: 'CalledBack' | 'Converted' | 'Closed';
+}
+
+export class PhoneOrderItemDto {
+  @IsUUID()
+  productId!: string;
+
+  @IsInt()
+  @Min(1)
+  qty!: number;
+}
+
+export class CreatePhoneOrderDto {
+  @IsString()
+  @Matches(/^[0-9]{10}$/, { message: 'Customer phone must be 10 numeric digits' })
+  customerPhone!: string;
+
+  @IsIn(['Pickup', 'Delivery'])
+  mode!: OrderMode;
+
+  @IsOptional()
+  @IsString()
+  address?: string;
+
+  @IsOptional()
+  @IsUUID()
+  callbackId?: string;
+
+  @IsArray()
+  @ArrayMinSize(1)
+  @ValidateNested({ each: true })
+  @Type(() => PhoneOrderItemDto)
+  items!: PhoneOrderItemDto[];
 }

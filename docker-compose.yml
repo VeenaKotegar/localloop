@@ -10,7 +10,8 @@ services:
       - "5432:5432"
     volumes:
       - localloop_pgdata:/var/lib/postgresql/data
-      - ./supabase/migrations/001_localloop_schema.sql:/docker-entrypoint-initdb.d/001_localloop_schema.sql:ro
+      - ./supabase/migrations/001_localloop_schema.sql:/docker-entrypoint-initdb.d/01_localloop_schema.sql:ro
+      - ./supabase/migrations/004_localloop_extensions.sql:/docker-entrypoint-initdb.d/02_localloop_extensions.sql:ro
 
 volumes:
   localloop_pgdata:

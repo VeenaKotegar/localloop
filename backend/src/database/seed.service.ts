@@ -1,7 +1,7 @@
 import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { DatabaseService } from './database.service';
 import { hashPin } from '../common/password.util';
-import { Region, StoreCategory } from '../common/types';
+import { DbRunner, Region, StoreCategory } from '../common/types';
 
 interface StoreSeed {
   ownerName: string;
@@ -507,6 +507,7 @@ export class SeedService implements OnModuleInit {
     if (process.env.AUTO_SEED === 'false') {
       return;
     }
+    await this.ensureExtensionCatalog(this.db);
     const existing = await this.db.query<{ count: string }>(
       'SELECT COUNT(*)::text AS count FROM profiles',
     );
@@ -514,6 +515,27 @@ export class SeedService implements OnModuleInit {
       await this.resetDemoData();
       this.logger.log('Seeded initial LOCALLOOP Bengaluru demo dataset');
     }
+  }
+
+  private async ensureExtensionCatalog(runner: DbRunner): Promise<void> {
+    await runner.query(
+      `INSERT INTO platform_settings (id, commission_rate, delivery_base_fee, commission_scope)
+       VALUES (1, 0.0500, 25.00, 'DELIVERY_ONLY')
+       ON CONFLICT (id) DO NOTHING`,
+    );
+
+    await runner.query(
+      `INSERT INTO subscription_plans (
+         code, name, tier, billing_period, price, duration_months,
+         max_active_promotions, max_active_group_deals, analytics_enabled, features
+       ) VALUES
+         ('free-starter', 'Free Starter', 'Free', 'Monthly', 0, 1, 1, 2, false, '["Basic store listing", "1 active promotion", "2 concurrent group deals"]'::jsonb),
+         ('standard-monthly', 'Standard Growth (Monthly)', 'Standard', 'Monthly', 299, 1, 3, 5, true, '["Demand prediction", "3 active promotions", "5 concurrent group deals", "Brand profile & multi-branch"]'::jsonb),
+         ('standard-annual', 'Standard Growth (1 Year)', 'Standard', 'Annual', 2990, 12, 3, 5, true, '["Save 2 months on annual billing", "Demand prediction", "3 active promotions", "5 concurrent group deals"]'::jsonb),
+         ('premium-monthly', 'Premium Partner (Monthly)', 'Premium', 'Monthly', 699, 1, 10, 15, true, '["Up to 10 promotions", "15 concurrent group deals", "Priority Store of the Day", "Full analytics"]'::jsonb),
+         ('premium-annual', 'Premium Partner (1 Year)', 'Premium', 'Annual', 6990, 12, 10, 15, true, '["Save ₹1,398 annually", "10 active promotions", "15 concurrent group deals", "Full analytics"]'::jsonb)
+       ON CONFLICT (code) DO NOTHING`,
+    );
   }
 
   async resetDemoData(): Promise<{
@@ -524,6 +546,21 @@ export class SeedService implements OnModuleInit {
     const demoPinHash = hashPin('1234');
 
     return this.db.transaction(async (tx) => {
+      await this.ensureExtensionCatalog(tx);
+
+      await tx.query('DELETE FROM platform_ledger');
+      await tx.query('DELETE FROM retailer_settlements');
+      await tx.query('DELETE FROM subscription_events');
+      await tx.query('DELETE FROM subscription_invoices');
+      await tx.query('DELETE FROM retailer_subscriptions');
+      await tx.query('DELETE FROM phone_callbacks');
+      await tx.query('DELETE FROM group_deal_participants');
+      await tx.query('DELETE FROM group_deals');
+      await tx.query('DELETE FROM promotions');
+      await tx.query('DELETE FROM brand_locations');
+      await tx.query('DELETE FROM brands');
+      await tx.query('DELETE FROM customer_recent_searches');
+      await tx.query('DELETE FROM customer_saved_products');
       await tx.query('DELETE FROM feedback');
       await tx.query('DELETE FROM loyalty_ledger');
       await tx.query('DELETE FROM loyalty_rewards');
@@ -789,6 +826,120 @@ export class SeedService implements OnModuleInit {
            ($2, 'customer', 5, 'Regional Coverage', 'Bengaluru Rural', 'Wonderful to see Devanahalli and Hoskote shops listed with live stock alongside Bangalore City stores.'),
            ($3, 'retailer', 5, 'Demand Prediction', 'Bangalore City', 'Next-month order prediction highlighted low oil and filter coffee stock ahead of the weekend rush.')`,
         [karthikId, meenakshiId, muruganOwnerId],
+      );
+
+      // Seed v3 extension data (Saved & Searches, Brand + Locations, Promotions, Group Deal, Subscriptions, Ledger, Callbacks)
+      await tx.query(
+        `INSERT INTO customer_saved_products (customer_id, product_id)
+         VALUES ($1, $2) ON CONFLICT DO NOTHING`,
+        [karthikId, oil.id],
+      );
+      await tx.query(
+        `INSERT INTO customer_recent_searches (customer_id, query, category, region, locality)
+         VALUES ($1, 'Rice', 'Grocery', 'Bangalore City', 'Indiranagar')`,
+        [karthikId],
+      );
+
+      const brandRes = await tx.query<{ id: string }>(
+        `INSERT INTO brands (owner_id, name, slug, logo_url, description, category, contact_phone)
+         VALUES ($1, 'Nandi Heritage Bazaar', 'nandi-heritage', '/assets/products/grocery-rice.svg',
+                 'Family-run Bengaluru neighbourhood grocer sourcing direct from Karnataka farms.',
+                 'Grocery', '9876500002')
+         RETURNING id`,
+        [muruganOwnerId],
+      );
+      const brandId = brandRes.rows[0].id;
+      const devanahalliStoreId = storeIdByName.get('Devanahalli Farm Organics')!;
+
+      await tx.query(
+        `INSERT INTO brand_locations (brand_id, store_id, branch_name, region, locality, pincode, phone)
+         VALUES
+           ($1, $2, 'Nandi Indiranagar Flagship', 'Bangalore City', 'Indiranagar, Bangalore City', '560038', '9876500002'),
+           ($1, $3, 'Nandi Rural Collection Hub', 'Bengaluru Rural', 'Devanahalli, Bengaluru Rural', '562110', '9876500015')`,
+        [brandId, nandiStoreId, devanahalliStoreId],
+      );
+
+      await tx.query(
+        `INSERT INTO promotions (
+           store_id, brand_id, product_id, title, description, campaign_type,
+           target_region, target_locality, target_pincode, budget, starts_at, ends_at, status, impressions
+         ) VALUES
+           ($1, $2, $3, 'Indiranagar Fresh Harvest Celebration',
+            'Aged Sona Masoori & wood-pressed oils now restocked in Indiranagar with instant counter pickup.',
+            'StorePromo', 'Bangalore City', 'Indiranagar', '560038', 1200,
+            now() - interval '2 days', now() + interval '14 days', 'Active', 48),
+           ($4, null, null, 'Devanahalli Morning Farm Organics Launch',
+            'Fresh farm baskets delivered across Devanahalli & Doddaballapura routes.',
+            'NewBrandLaunch', 'Bengaluru Rural', 'Devanahalli', '562110', 850,
+            now() - interval '1 day', now() + interval '10 days', 'Active', 29)`,
+        [nandiStoreId, brandId, rice.id, devanahalliStoreId],
+      );
+
+      const dealRes = await tx.query<{ id: string }>(
+        `INSERT INTO group_deals (
+           store_id, product_id, title, normal_price, deal_price,
+           min_qty, max_qty, current_qty, mode, starts_at, ends_at, status
+         ) VALUES (
+           $1, $2, 'Neighbourhood 5kg Sona Masoori Group Buy', 340, 290,
+           3, 10, 1, 'Pickup', now(), now() + interval '3 days', 'Open'
+         ) RETURNING id`,
+        [nandiStoreId, rice.id],
+      );
+      await tx.query(
+        `INSERT INTO group_deal_participants (deal_id, customer_id, qty, status)
+         VALUES ($1, $2, 1, 'Joined')`,
+        [dealRes.rows[0].id, meenakshiId],
+      );
+
+      // Seed retailer subscription (Annual plan for Nandi Provisions + Simulated invoice)
+      const annualPlanRes = await tx.query<{ id: string; name: string; price: string | number }>(
+        `SELECT id, name, price FROM subscription_plans WHERE code = 'standard-annual'`,
+      );
+      if (annualPlanRes.rows[0]) {
+        const plan = annualPlanRes.rows[0];
+        const subRes = await tx.query<{ id: string }>(
+          `INSERT INTO retailer_subscriptions (
+             store_id, owner_id, plan_id, plan_name_snapshot, tier, billing_period,
+             price_snapshot, status, auto_renew, starts_at, ends_at
+           ) VALUES (
+             $1, $2, $3, $4, 'Standard', 'Annual', $5, 'Active', true,
+             now() - interval '15 days', now() + interval '350 days'
+           ) RETURNING id`,
+          [nandiStoreId, muruganOwnerId, plan.id, plan.name, Number(plan.price)],
+        );
+        await tx.query(
+          `INSERT INTO subscription_invoices (
+             subscription_id, store_id, invoice_code, amount, status, due_at, paid_at
+           ) VALUES ($1, $2, 'INV-NANDI-YR1', $3, 'SimulatedPaid', now() - interval '15 days', now() - interval '15 days')`,
+          [subRes.rows[0].id, nandiStoreId, Number(plan.price)],
+        );
+        await tx.query(
+          `INSERT INTO subscription_events (subscription_id, event_type, description)
+           VALUES ($1, 'ACTIVATED', 'Seeded 1-Year Standard Growth subscription (Simulated Billing)')`,
+          [subRes.rows[0].id],
+        );
+      }
+
+      // Commission & simulated billing snapshots for seeded Nandi Provisions completed orders
+      await tx.query(
+        `UPDATE orders SET delivery_fee = 25.00, commission_rate_snapshot = 0.0500, commission_amount = 27.50, net_retailer_amount = 522.50
+         WHERE id = $1`,
+        [order5Res.rows[0].id],
+      );
+      await tx.query(
+        `INSERT INTO platform_ledger (store_id, order_id, entry_type, gross_amount, commission_amount, net_amount, description, simulated)
+         VALUES
+           ($1, $2, 'ORDER_CREDIT', 680.00, 0, 680.00, 'Completed Pickup Order LL-1015 (₹680)', true),
+           ($1, $3, 'ORDER_CREDIT', 550.00, 0, 550.00, 'Completed Delivery Order LL-1009 (₹550)', true),
+           ($1, $3, 'COMMISSION_DEBIT', 0, 27.50, -27.50, 'Simulated platform commission (5%) on LL-1009', true),
+           ($1, $4, 'ORDER_CREDIT', 525.00, 0, 525.00, 'Completed Pickup Order LL-1004 (₹525)', true)`,
+        [nandiStoreId, order4Res.rows[0].id, order5Res.rows[0].id, order6Res.rows[0].id],
+      );
+
+      await tx.query(
+        `INSERT INTO phone_callbacks (store_id, customer_id, customer_phone, notes, status)
+         VALUES ($1, $2, '9876500003', 'Call back about 10kg rice & coffee bundle from Indiranagar shop', 'Requested')`,
+        [nandiStoreId, meenakshiId],
       );
 
       return {

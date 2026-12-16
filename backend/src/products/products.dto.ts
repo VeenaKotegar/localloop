@@ -135,3 +135,17 @@ export class PricingPreviewDto {
   @Min(0)
   stock?: number;
 }
+
+export class ReverseSearchDto {
+  @IsOptional()
+  @IsString()
+  hint?: string;
+
+  @IsOptional()
+  @IsString()
+  region?: string;
+
+  @IsOptional()
+  @IsString()
+  locality?: string;
+}

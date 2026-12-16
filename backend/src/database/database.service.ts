@@ -92,28 +92,35 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy, DbRunner 
     return this.engine;
   }
 
-  private resolveSchemaPath(): string {
-    const candidates = [
-      resolve(process.cwd(), 'supabase/migrations/001_localloop_schema.sql'),
-      resolve(process.cwd(), '../supabase/migrations/001_localloop_schema.sql'),
-      resolve(__dirname, '../../../supabase/migrations/001_localloop_schema.sql'),
+  private resolveSchemaPaths(): string[] {
+    const migrationFiles = [
+      'supabase/migrations/001_localloop_schema.sql',
+      'supabase/migrations/004_localloop_extensions.sql',
     ];
-    for (const candidate of candidates) {
-      if (existsSync(candidate)) {
-        return candidate;
+    return migrationFiles.map((relPath) => {
+      const candidates = [
+        resolve(process.cwd(), relPath),
+        resolve(process.cwd(), '..', relPath),
+        resolve(__dirname, '../../..', relPath),
+      ];
+      for (const candidate of candidates) {
+        if (existsSync(candidate)) {
+          return candidate;
+        }
       }
-    }
-    throw new Error('Could not locate supabase/migrations/001_localloop_schema.sql');
+      throw new Error(`Could not locate ${relPath}`);
+    });
   }
 
   async applySchema(): Promise<void> {
-    const schemaSql = readFileSync(this.resolveSchemaPath(), 'utf8');
-    if (this.pglite) {
-      await this.pglite.exec(schemaSql);
-      return;
-    }
-    if (this.pool) {
-      await this.pool.query(schemaSql);
+    const paths = this.resolveSchemaPaths();
+    for (const filePath of paths) {
+      const schemaSql = readFileSync(filePath, 'utf8');
+      if (this.pglite) {
+        await this.pglite.exec(schemaSql);
+      } else if (this.pool) {
+        await this.pool.query(schemaSql);
+      }
     }
   }
 

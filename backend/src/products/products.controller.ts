@@ -18,12 +18,14 @@ import { AuthGuard, RolesGuard } from '../auth/auth.guards';
 import { CurrentUser, Roles } from '../auth/auth.decorators';
 import type { AuthUser } from '../common/types';
 import { computePricingMetrics, PricingMetrics } from './pricing.util';
-import { CreateProductDto, PricingPreviewDto, UpdateProductDto } from './products.dto';
+import { CreateProductDto, PricingPreviewDto, ReverseSearchDto, UpdateProductDto } from './products.dto';
 import {
+  ProductComparisonView,
   ProductsService,
   ProductView,
   RetailerInventoryOverview,
   RetailerProductView,
+  ReverseSearchView,
 } from './products.service';
 
 @Controller('api/products')
@@ -35,6 +37,8 @@ export class ProductsController {
     @Query('search') search?: string,
     @Query('category') category?: string,
     @Query('region') region?: string,
+    @Query('locality') locality?: string,
+    @Query('pincode') pincode?: string,
     @Query('storeId') storeId?: string,
     @Query('inStockOnly') inStockOnly?: string,
   ): Promise<ProductView[]> {
@@ -42,6 +46,8 @@ export class ProductsController {
       search,
       category,
       region,
+      locality,
+      pincode,
       storeId,
       inStockOnly: inStockOnly === 'true',
     });
@@ -52,8 +58,53 @@ export class ProductsController {
     @Query('search') search?: string,
     @Query('category') category?: string,
     @Query('region') region?: string,
+    @Query('locality') locality?: string,
+    @Query('pincode') pincode?: string,
   ): Promise<ProductView[]> {
-    return this.productsService.nearbyRadar(search, category, region);
+    return this.productsService.nearbyRadar(search, category, region, locality, pincode);
+  }
+
+  @Get('compare')
+  compare(
+    @Query('search') search?: string,
+    @Query('productId') productId?: string,
+    @Query('region') region?: string,
+    @Query('locality') locality?: string,
+    @Query('pincode') pincode?: string,
+    @Query('includeOutOfStock') includeOutOfStock?: string,
+    @Query('sort') sort?: 'lowest_price' | 'nearest' | 'highest_stock' | 'rating',
+  ): Promise<ProductComparisonView> {
+    return this.productsService.compareProducts({
+      search,
+      productId,
+      region,
+      locality,
+      pincode,
+      includeOutOfStock: includeOutOfStock === 'true',
+      sort,
+    });
+  }
+
+  @Post('reverse-search')
+  @UseInterceptors(FileInterceptor('file', { storage: memoryStorage() }))
+  reverseSearch(
+    @UploadedFile()
+    file:
+      | {
+          originalname: string;
+          mimetype: string;
+          buffer: Buffer;
+          size: number;
+        }
+      | undefined,
+    @Body() body: ReverseSearchDto,
+  ): Promise<ReverseSearchView> {
+    return this.productsService.reverseSearch({
+      file,
+      hint: body?.hint,
+      region: body?.region,
+      locality: body?.locality,
+    });
   }
 
   @Get('mine')

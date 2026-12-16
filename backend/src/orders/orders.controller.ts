@@ -10,11 +10,18 @@ import {
 import { AuthGuard, RolesGuard } from '../auth/auth.guards';
 import { CurrentUser, Roles } from '../auth/auth.decorators';
 import type { AuthUser } from '../common/types';
-import { CheckoutDto, UpdateOrderStatusDto } from './orders.dto';
+import {
+  CheckoutDto,
+  CreatePhoneOrderDto,
+  RequestCallbackDto,
+  UpdateCallbackStatusDto,
+  UpdateOrderStatusDto,
+} from './orders.dto';
 import {
   NextMonthPredictionView,
   OrdersService,
   OrderView,
+  PhoneCallbackView,
   RetailerOrdersSummary,
 } from './orders.service';
 
@@ -30,6 +37,40 @@ export class OrdersController {
     @Body() dto: CheckoutDto,
   ): Promise<OrderView[]> {
     return this.ordersService.checkout(user, dto);
+  }
+
+  @Post('phone-order')
+  @Roles('retailer')
+  createPhoneOrder(
+    @CurrentUser() user: AuthUser,
+    @Body() dto: CreatePhoneOrderDto,
+  ): Promise<OrderView> {
+    return this.ordersService.createPhoneOrder(user, dto);
+  }
+
+  @Post('callbacks')
+  @Roles('customer')
+  requestCallback(
+    @CurrentUser() user: AuthUser,
+    @Body() dto: RequestCallbackDto,
+  ): Promise<PhoneCallbackView> {
+    return this.ordersService.requestCallback(user, dto);
+  }
+
+  @Get('callbacks/mine')
+  @Roles('retailer')
+  listCallbacks(@CurrentUser() user: AuthUser): Promise<PhoneCallbackView[]> {
+    return this.ordersService.listStoreCallbacks(user.storeId);
+  }
+
+  @Patch('callbacks/:id')
+  @Roles('retailer')
+  updateCallback(
+    @CurrentUser() user: AuthUser,
+    @Param('id') id: string,
+    @Body() dto: UpdateCallbackStatusDto,
+  ): Promise<{ id: string; status: string }> {
+    return this.ordersService.updateCallbackStatus(user.storeId, id, dto);
   }
 
   @Get('customer')

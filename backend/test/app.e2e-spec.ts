@@ -479,9 +479,178 @@ describe('LOCALLOOP Full-Stack API (PostgreSQL E2E)', () => {
       'Next Month Forecast',
     );
 
-    // 15. Reset Demo Data restores clean seed
+    // 15. Discovery Extensions: Locations, Product Comparison, Photo/Reverse Search Adapter & Saved/Searches
+    const locRes = await request(server).get('/api/locations').expect(200);
+    expect((locRes.body as { locations: Array<{ pincode: string }> }).locations.some((l) => l.pincode === '560038')).toBe(true);
+
+    const compareRes = await request(server)
+      .get('/api/products/compare?search=Rice&sort=lowest_price')
+      .expect(200);
+    expect((compareRes.body as { items: Array<{ variantLabel: string }> }).items.length).toBeGreaterThan(0);
+
+    const revRes = await request(server)
+      .post('/api/products/reverse-search')
+      .send({ hint: 'coffee', region: 'Bangalore City' })
+      .expect(201);
+    const revBody = revRes.body as { providerConfigured: boolean; candidates: Array<{ name: string }> };
+    expect(revBody.providerConfigured).toBe(false);
+    expect(revBody.candidates.length).toBeGreaterThan(0);
+
+    await request(server)
+      .post(`/api/saved/${newProduct.id}`)
+      .set('Authorization', `Bearer ${customer.accessToken}`)
+      .expect(201);
+    await request(server)
+      .post('/api/saved/recent-searches')
+      .set('Authorization', `Bearer ${customer.accessToken}`)
+      .send({ query: 'Jaggery', category: 'Grocery', region: 'Bangalore City' })
+      .expect(201);
+    const savedOverviewRes = await request(server)
+      .get('/api/saved')
+      .set('Authorization', `Bearer ${customer.accessToken}`)
+      .expect(200);
+    expect((savedOverviewRes.body as { savedProducts: Array<{ productId: string }> }).savedProducts.some((s) => s.productId === newProduct.id)).toBe(true);
+
+    // 16. Brands, Targeted Promotions & Retailer Subscriptions (Annual Plan & Entitlements)
+    const brandRes = await request(server)
+      .put('/api/brands/mine')
+      .set('Authorization', `Bearer ${retailer.accessToken}`)
+      .send({
+        name: 'Nandi Artisan Foods',
+        category: 'Grocery',
+        description: 'Direct heritage foods',
+        contactPhone: '9876500002',
+      })
+      .expect(200);
+    expect((brandRes.body as { name: string }).name).toBe('Nandi Artisan Foods');
+
+    const subUpgrade = await request(server)
+      .post('/api/subscriptions/checkout')
+      .set('Authorization', `Bearer ${retailer.accessToken}`)
+      .send({
+        planCode: 'premium-annual',
+        paymentMethod: 'UPI',
+        paymentDetails: { upiId: 'nandi@okicici' },
+      })
+      .expect(201);
+    const subData = subUpgrade.body as {
+      subscription: { tier: string; billingPeriod: string; simulatedBilling: boolean };
+      invoices: Array<{ status: string }>;
+    };
+    expect(subData.subscription.tier).toBe('Premium');
+    expect(subData.subscription.billingPeriod).toBe('Annual');
+    expect(subData.subscription.simulatedBilling).toBe(true);
+    expect(subData.invoices[0].status).toBe('SimulatedPaid');
+
+    const promoFuture = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
+    const promoCreate = await request(server)
+      .post('/api/promotions')
+      .set('Authorization', `Bearer ${retailer.accessToken}`)
+      .send({
+        title: 'Indiranagar Weekend Millet Festival',
+        description: 'Special locality launch',
+        campaignType: 'StorePromo',
+        targetRegion: 'Bangalore City',
+        targetLocality: 'Indiranagar',
+        budget: 500,
+        endsAt: promoFuture,
+      })
+      .expect(201);
+    const promoId = (promoCreate.body as { id: string }).id;
+    await request(server)
+      .post(`/api/promotions/${promoId}/submit`)
+      .set('Authorization', `Bearer ${retailer.accessToken}`)
+      .expect(201);
+    const eligiblePromos = await request(server)
+      .get('/api/promotions/eligible?region=Bangalore%20City&locality=Indiranagar')
+      .expect(200);
+    expect((eligiblePromos.body as Array<{ id: string }>).some((p) => p.id === promoId)).toBe(true);
+
+    // 17. Neighbourhood Group Deals: Over-capacity block, successful threshold transition & checkout
+    const dealsRes = await request(server)
+      .get('/api/group-deals?region=Bangalore%20City')
+      .set('Authorization', `Bearer ${customer.accessToken}`)
+      .expect(200);
+    const openDeal = (dealsRes.body as Array<{ id: string; maxQty: number; currentQty: number }>).find(
+      (d) => d.maxQty >= 10,
+    )!;
+    expect(openDeal).toBeDefined();
+
+    await request(server)
+      .post(`/api/group-deals/${openDeal.id}/join`)
+      .set('Authorization', `Bearer ${customer.accessToken}`)
+      .send({ qty: 50 })
+      .expect(409);
+
+    const joinedDeal = await request(server)
+      .post(`/api/group-deals/${openDeal.id}/join`)
+      .set('Authorization', `Bearer ${customer.accessToken}`)
+      .send({ qty: 2 })
+      .expect(201);
+    expect((joinedDeal.body as { status: string }).status).toBe('Successful');
+
+    const dealCheckout = await request(server)
+      .post(`/api/group-deals/${openDeal.id}/checkout`)
+      .set('Authorization', `Bearer ${customer.accessToken}`)
+      .send({
+        paymentMethod: 'UPI',
+        paymentDetails: { upiId: 'karthik@okaxis' },
+      })
+      .expect(201);
+    expect((dealCheckout.body as { orderCode: string }).orderCode).toContain('GD-');
+
+    // 18. Phone Callbacks, Phone Order & Delivery Commission / Settlement Ledger
+    const cbRes = await request(server)
+      .post('/api/orders/callbacks')
+      .set('Authorization', `Bearer ${customer.accessToken}`)
+      .send({ storeId: retailer.user.storeId, notes: 'Call back for urgent jaggery order' })
+      .expect(201);
+
+    const phoneOrdRes = await request(server)
+      .post('/api/orders/phone-order')
+      .set('Authorization', `Bearer ${retailer.accessToken}`)
+      .send({
+        customerPhone: '9876500001',
+        mode: 'Delivery',
+        address: '100ft Rd Indiranagar Bangalore',
+        callbackId: (cbRes.body as { id: string }).id,
+        items: [{ productId: newProduct.id, qty: 1 }],
+      })
+      .expect(201);
+    const phoneOrd = phoneOrdRes.body as OrderBody & { orderSource: string; deliveryFee: number };
+    expect(phoneOrd.orderSource).toBe('PHONE');
+    expect(phoneOrd.deliveryFee).toBe(25);
+
+    await request(server)
+      .patch(`/api/orders/${phoneOrd.id}/status`)
+      .set('Authorization', `Bearer ${retailer.accessToken}`)
+      .send({ status: 'Accepted' })
+      .expect(200);
+    await request(server)
+      .patch(`/api/orders/${phoneOrd.id}/status`)
+      .set('Authorization', `Bearer ${retailer.accessToken}`)
+      .send({ status: 'Completed' })
+      .expect(200);
+
+    const billingSummary = await request(server)
+      .get('/api/retailer/billing/summary')
+      .set('Authorization', `Bearer ${retailer.accessToken}`)
+      .expect(200);
+    expect((billingSummary.body as { totalCommission: number; netPayableToRetailer: number }).totalCommission).toBeGreaterThan(0);
+
+    await request(server)
+      .post(`/api/retailer/billing/refund/${phoneOrd.id}`)
+      .set('Authorization', `Bearer ${retailer.accessToken}`)
+      .expect(201);
+
+    await request(server)
+      .post('/api/retailer/billing/statements/generate')
+      .set('Authorization', `Bearer ${retailer.accessToken}`)
+      .expect(201);
+
+    // 19. Reset Demo Data restores clean seed
     const resetRes = await request(server).post('/api/demo/reset').expect(201);
     expect((resetRes.body as { stores: number; products: number }).stores).toBe(10);
     expect((resetRes.body as { stores: number; products: number }).products).toBe(21);
-  }, 30000);
+  }, 45000);
 });

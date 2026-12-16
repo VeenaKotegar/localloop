@@ -6,6 +6,34 @@ export type PaymentMethod = 'Credit Card' | 'Debit Card' | 'COD' | 'UPI';
 
 export type PaymentStatus = 'Pending' | 'Paid' | 'Refunded';
 
+export type OrderSource = 'WEB' | 'PHONE' | 'GROUP_DEAL';
+
+export type CampaignType =
+  | 'NewBrandLaunch'
+  | 'BranchExpansion'
+  | 'StorePromo'
+  | 'ProductSpotlight';
+
+export type PromotionStatus =
+  | 'Draft'
+  | 'PendingApproval'
+  | 'Scheduled'
+  | 'Active'
+  | 'Paused'
+  | 'Completed'
+  | 'Rejected';
+
+export type GroupDealStatus = 'Open' | 'Successful' | 'Expired' | 'Cancelled';
+
+export type SubscriptionTier = 'Free' | 'Standard' | 'Premium';
+export type SubscriptionPeriod = 'Monthly' | 'Annual';
+export type SubscriptionStatus = 'Trial' | 'Active' | 'PastDue' | 'Expired' | 'Cancelled';
+export type LedgerEntryType =
+  | 'ORDER_CREDIT'
+  | 'COMMISSION_DEBIT'
+  | 'REFUND_REVERSAL'
+  | 'SETTLEMENT_PAYOUT';
+
 export type FeedbackCategory =
   | 'Shopping Experience'
   | 'Delivery & Pickup'
@@ -83,6 +111,7 @@ export interface Product {
   storeLocality: string;
   storeRegion: Region;
   storePincode: string;
+  storePhone: string | null;
   distanceKm: number;
   storeOffer: string | null;
   name: string;
@@ -101,6 +130,270 @@ export interface Product {
   available: boolean;
   salesCount: number;
   imageUrl: string | null;
+  updatedAt: string;
+}
+
+export interface LocationEntry {
+  region: Region;
+  locality: string;
+  pincode: string;
+  storeCount: number;
+}
+
+export interface LocationsCatalog {
+  regions: Region[];
+  locations: LocationEntry[];
+}
+
+export interface ProductComparisonItem extends Product {
+  storeRating: number;
+  isExactVariantMatch: boolean;
+  variantLabel: string;
+  pickupAvailable: boolean;
+  deliveryAvailable: boolean;
+}
+
+export interface ProductComparisonView {
+  anchorProductName: string | null;
+  anchorVariant: string | null;
+  items: ProductComparisonItem[];
+}
+
+export interface ReverseSearchCandidate extends Product {
+  confidenceLabel: 'High Match' | 'Likely Match' | 'Suggested Alternative';
+}
+
+export interface ReverseSearchView {
+  providerConfigured: boolean;
+  uploadedImageUrl: string | null;
+  extractedKeywords: string[];
+  fallbackRecommended: boolean;
+  message: string;
+  candidates: ReverseSearchCandidate[];
+}
+
+export interface SavedProductItem {
+  savedId: string;
+  savedAt: string;
+  productId: string;
+  name: string;
+  variant: string;
+  category: StoreCategory;
+  price: number;
+  mrp: number;
+  storeId: string;
+  storeName: string;
+  storeLocality: string;
+  storeRegion: Region;
+  availableStock: number;
+  available: boolean;
+  isUnavailable: boolean;
+  imageUrl: string | null;
+}
+
+export interface RecentSearchItem {
+  id: string;
+  query: string;
+  category: string;
+  region: string;
+  locality: string;
+  createdAt: string;
+}
+
+export interface SavedDiscoveryOverview {
+  savedProducts: SavedProductItem[];
+  recentSearches: RecentSearchItem[];
+}
+
+export interface BrandLocation {
+  id: string;
+  brandId: string;
+  storeId: string | null;
+  branchName: string;
+  region: Region;
+  locality: string;
+  pincode: string;
+  phone: string | null;
+  status: string;
+}
+
+export interface BrandProfile {
+  id: string;
+  ownerId: string;
+  name: string;
+  slug: string;
+  logoUrl: string | null;
+  description: string;
+  category: StoreCategory;
+  contactPhone: string | null;
+  websiteUrl: string | null;
+  status: string;
+  locations: BrandLocation[];
+}
+
+export interface PromotionCampaign {
+  id: string;
+  storeId: string;
+  storeName: string;
+  storeLocality: string;
+  storePhone: string | null;
+  brandId: string | null;
+  brandName: string | null;
+  productId: string | null;
+  productName: string | null;
+  title: string;
+  description: string;
+  bannerUrl: string | null;
+  campaignType: CampaignType;
+  targetRegion: Region | 'All';
+  targetLocality: string;
+  targetPincode: string;
+  budget: number;
+  startsAt: string;
+  endsAt: string;
+  status: PromotionStatus;
+  impressions: number;
+  clicks: number;
+  createdAt: string;
+}
+
+export interface GroupDealParticipant {
+  id: string;
+  customerId: string;
+  customerName: string;
+  qty: number;
+  status: 'Joined' | 'Left' | 'Converted' | 'Refunded';
+  orderId: string | null;
+  joinedAt: string;
+}
+
+export interface GroupDeal {
+  id: string;
+  storeId: string;
+  storeName: string;
+  storeLocality: string;
+  storeRegion: Region;
+  productId: string;
+  productName: string;
+  variant: string;
+  imageUrl: string | null;
+  title: string;
+  normalPrice: number;
+  dealPrice: number;
+  savingsPerUnit: number;
+  minQty: number;
+  maxQty: number;
+  currentQty: number;
+  remainingQty: number;
+  participantCount: number;
+  mode: OrderMode;
+  status: GroupDealStatus;
+  startsAt: string;
+  endsAt: string;
+  myParticipation: GroupDealParticipant | null;
+}
+
+export interface PhoneCallback {
+  id: string;
+  storeId: string;
+  storeName: string;
+  storePhone: string | null;
+  customerId: string;
+  customerName: string;
+  customerPhone: string;
+  notes: string;
+  status: string;
+  createdAt: string;
+}
+
+export interface SubscriptionPlan {
+  id: string;
+  code: string;
+  name: string;
+  tier: SubscriptionTier;
+  billingPeriod: SubscriptionPeriod;
+  price: number;
+  durationMonths: number;
+  maxActivePromotions: number;
+  maxActiveGroupDeals: number;
+  analyticsEnabled: boolean;
+  features: string[];
+}
+
+export interface RetailerSubscription {
+  id: string;
+  storeId: string;
+  planCode: string;
+  planName: string;
+  tier: SubscriptionTier;
+  billingPeriod: SubscriptionPeriod;
+  price: number;
+  status: SubscriptionStatus;
+  autoRenew: boolean;
+  startsAt: string;
+  endsAt: string | null;
+  maxActivePromotions: number;
+  maxActiveGroupDeals: number;
+  analyticsEnabled: boolean;
+  simulatedBilling: true;
+}
+
+export interface SubscriptionInvoice {
+  id: string;
+  invoiceCode: string;
+  amount: number;
+  status: string;
+  dueAt: string;
+  paidAt: string | null;
+}
+
+export interface SubscriptionOverview {
+  subscription: RetailerSubscription;
+  invoices: SubscriptionInvoice[];
+  plans: SubscriptionPlan[];
+  simulatedNotice: string;
+}
+
+export interface BillingSummary {
+  storeId: string;
+  storeName: string;
+  commissionRatePercent: number;
+  deliveryBaseFee: number;
+  commissionScope: 'DELIVERY_ONLY' | 'ALL_COMPLETED';
+  grossOrderValue: number;
+  totalDiscounts: number;
+  totalDeliveryFees: number;
+  totalCommission: number;
+  totalRefunds: number;
+  netPayableToRetailer: number;
+  settledTotal: number;
+  unsettledBalance: number;
+  simulatedNotice: string;
+}
+
+export interface PlatformLedgerEntry {
+  id: string;
+  orderId: string | null;
+  orderCode: string | null;
+  entryType: LedgerEntryType;
+  grossAmount: number;
+  commissionAmount: number;
+  netAmount: number;
+  description: string;
+  simulated: boolean;
+  createdAt: string;
+}
+
+export interface RetailerSettlement {
+  id: string;
+  periodLabel: string;
+  grossAmount: number;
+  commissionAmount: number;
+  adjustmentsAmount: number;
+  netAmount: number;
+  status: string;
+  reference: string;
+  createdAt: string;
 }
 
 export interface PricingMetrics {
@@ -181,6 +474,10 @@ export interface Order {
   total: number;
   discountAmount: number;
   coinsRedeemed: number;
+  deliveryFee: number;
+  commissionAmount: number;
+  netRetailerAmount: number;
+  orderSource: OrderSource;
   mode: OrderMode;
   address: string;
   paymentMethod: PaymentMethod;

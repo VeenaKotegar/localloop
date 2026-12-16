@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react
 import {
   Award,
   Banknote,
+  Bookmark,
   CheckCircle2,
   Coins,
   CreditCard,
@@ -11,17 +12,29 @@ import {
   Megaphone,
   MessageSquare,
   Minus,
+  Phone,
   Plus,
   Radar,
   ReceiptText,
+  Scale,
   Search,
   ShoppingBag,
   ShoppingBasket,
   Store,
   Trash2,
+  Users,
   Wallet,
 } from 'lucide-react';
 import { BrandFooter, BrandHeader } from '../components/BrandHeader';
+import {
+  CallStoreModal,
+  CompareModal,
+  ReverseSearchPanel,
+} from '../components/CustomerDiscoveryPanels';
+import {
+  CustomerGroupDealsTab,
+  CustomerSavedAndPromosTab,
+} from '../components/CustomerExtensionsTabs';
 import { FeedbackSection } from '../components/FeedbackSection';
 import { api, ApiError, resolveMediaUrl } from '../api/client';
 import type {
@@ -29,6 +42,8 @@ import type {
   CartSummary,
   FeedbackOverview,
   FindRequest,
+  GroupDeal,
+  LocationsCatalog,
   LoyaltyPassport,
   MarketplaceSummary,
   Order,
@@ -36,11 +51,21 @@ import type {
   OrderStatus,
   PaymentMethod,
   Product,
+  PromotionCampaign,
   Region,
+  SavedDiscoveryOverview,
   StoreCategory,
 } from '../types';
 
-type CustomerTab = 'shop' | 'radar' | 'find' | 'orders' | 'loyalty' | 'feedback';
+type CustomerTab =
+  | 'shop'
+  | 'radar'
+  | 'deals'
+  | 'saved'
+  | 'find'
+  | 'orders'
+  | 'loyalty'
+  | 'feedback';
 
 const REGIONS: readonly ('All' | Region)[] = ['All', 'Bangalore City', 'Bengaluru Rural'];
 
@@ -85,10 +110,12 @@ export function CustomerDashboard({
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState<'All' | StoreCategory>('All');
   const [regionFilter, setRegionFilter] = useState<'All' | Region>('All');
+  const [localityFilter, setLocalityFilter] = useState<string>('All');
   const [selectedStoreId, setSelectedStoreId] = useState<string | null>(null);
 
   const [products, setProducts] = useState<Product[]>([]);
   const [radarProducts, setRadarProducts] = useState<Product[]>([]);
+  const [locationsCatalog, setLocationsCatalog] = useState<LocationsCatalog | null>(null);
   const [cart, setCart] = useState<CartSummary>({
     stores: [],
     totalItems: 0,
@@ -98,6 +125,14 @@ export function CustomerDashboard({
   const [requests, setRequests] = useState<FindRequest[]>([]);
   const [loyalty, setLoyalty] = useState<LoyaltyPassport | null>(null);
   const [feedback, setFeedback] = useState<FeedbackOverview | null>(null);
+  const [savedOverview, setSavedOverview] = useState<SavedDiscoveryOverview | null>(null);
+  const [eligiblePromos, setEligiblePromos] = useState<PromotionCampaign[]>([]);
+  const [groupDeals, setGroupDeals] = useState<GroupDeal[]>([]);
+  const [compareAnchor, setCompareAnchor] = useState<{
+    query: string;
+    productId?: string;
+  } | null>(null);
+  const [callStoreProduct, setCallStoreProduct] = useState<Product | null>(null);
 
   const [checkoutMode, setCheckoutMode] = useState<OrderMode>('Pickup');
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('UPI');
@@ -129,11 +164,12 @@ export function CustomerDashboard({
 
   const refreshCore = useCallback(async () => {
     try {
-      const [prods, c, ord, reqs, loy, fb] = await Promise.all([
+      const [prods, c, ord, reqs, loy, fb, locs, sav, promos, deals] = await Promise.all([
         api.listProducts({
           search: search.trim() || undefined,
           category,
           region: regionFilter,
+          locality: localityFilter !== 'All' ? localityFilter : undefined,
           storeId: selectedStoreId || undefined,
         }),
         api.getCart(),
@@ -141,6 +177,16 @@ export function CustomerDashboard({
         api.listRequests(),
         api.getLoyalty(),
         api.getFeedback(),
+        api.getLocations(),
+        api.getSavedOverview(),
+        api.listEligiblePromotions({
+          region: regionFilter,
+          locality: localityFilter !== 'All' ? localityFilter : undefined,
+        }),
+        api.listGroupDeals({
+          region: regionFilter,
+          locality: localityFilter !== 'All' ? localityFilter : undefined,
+        }),
       ]);
       setProducts(prods);
       setCart(c);
@@ -148,13 +194,17 @@ export function CustomerDashboard({
       setRequests(reqs);
       setLoyalty(loy);
       setFeedback(fb);
+      setLocationsCatalog(locs);
+      setSavedOverview(sav);
+      setEligiblePromos(promos);
+      setGroupDeals(deals);
     } catch (err) {
       showToast(
         'err',
         err instanceof ApiError ? err.message : 'Failed to refresh marketplace',
       );
     }
-  }, [category, regionFilter, search, selectedStoreId, showToast]);
+  }, [category, regionFilter, localityFilter, search, selectedStoreId, showToast]);
 
   useEffect(() => {
     void refreshCore();
@@ -164,7 +214,12 @@ export function CustomerDashboard({
     if (tab !== 'radar') return;
     let cancelled = false;
     api
-      .getRadar(search.trim() || undefined, category, regionFilter)
+      .getRadar(
+        search.trim() || undefined,
+        category,
+        regionFilter,
+        localityFilter !== 'All' ? localityFilter : undefined,
+      )
       .then((rows) => {
         if (!cancelled) setRadarProducts(rows);
       })
@@ -179,7 +234,51 @@ export function CustomerDashboard({
     return () => {
       cancelled = true;
     };
-  }, [tab, search, category, regionFilter, showToast]);
+  }, [tab, search, category, regionFilter, localityFilter, showToast]);
+
+  const savedProductIds = useMemo(
+    () => new Set((savedOverview?.savedProducts ?? []).map((s) => s.productId)),
+    [savedOverview],
+  );
+
+  const localityOptions = useMemo(() => {
+    const locs = locationsCatalog?.locations ?? [];
+    const filtered =
+      regionFilter === 'All' ? locs : locs.filter((l) => l.region === regionFilter);
+    return Array.from(new Set(filtered.map((l) => l.locality)));
+  }, [locationsCatalog, regionFilter]);
+
+  async function handleToggleSaveProduct(productId: string) {
+    try {
+      const updated = savedProductIds.has(productId)
+        ? await api.removeSavedProduct(productId)
+        : await api.saveProduct(productId);
+      setSavedOverview(updated);
+      showToast(
+        'ok',
+        savedProductIds.has(productId) ? 'Removed from saved items' : 'Saved product to shortlist',
+      );
+    } catch (err) {
+      showToast('err', err instanceof ApiError ? err.message : 'Unable to update saved items');
+    }
+  }
+
+  async function handleSaveSearchTerm() {
+    const clean = search.trim();
+    if (!clean) return;
+    try {
+      await api.recordRecentSearch({
+        query: clean,
+        category,
+        region: regionFilter,
+        locality: localityFilter === 'All' ? '' : localityFilter,
+      });
+      await refreshCore();
+      showToast('ok', `Saved search "${clean}" to your history`);
+    } catch {
+      // ignore transient error
+    }
+  }
 
   const cartQtyMap = useMemo(() => {
     const map = new Map<string, number>();
@@ -230,9 +329,11 @@ export function CustomerDashboard({
   const coinsApplied = useCoins
     ? Math.min(Math.max(0, Math.floor(coinsToUseInput)), maxCoinsUsable)
     : 0;
+  const deliveryFeeTotal =
+    checkoutMode === 'Delivery' ? cart.stores.length * 25 : 0;
   const netPayable = Math.max(
     0,
-    Math.round((cart.totalPayable - coinsApplied) * 100) / 100,
+    Math.round((cart.totalPayable + deliveryFeeTotal - coinsApplied) * 100) / 100,
   );
   const projectedEarnedCoins =
     netPayable < 50
@@ -425,7 +526,9 @@ export function CustomerDashboard({
               {(
                 [
                   ['shop', 'Shop', ShoppingBasket],
-                  ['radar', 'Nearby Stock Radar', Radar],
+                  ['radar', 'Stock Radar', Radar],
+                  ['deals', `Group Deals (${groupDeals.length})`, Users],
+                  ['saved', 'Promos & Saved', Bookmark],
                   ['find', 'Find It For Me', Megaphone],
                   ['orders', `My Orders (${orders.length})`, ReceiptText],
                   ['loyalty', 'Loyalty Coins', Award],
@@ -475,25 +578,59 @@ export function CustomerDashboard({
         {tab === 'shop' && (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-7 items-start">
             <section className="lg:col-span-8 space-y-5">
-              {/* Search Bar */}
-              <div className="relative">
-                <Search className="w-5 h-5 absolute left-4 top-1/2 -translate-y-1/2 text-on-surface-variant" />
-                <input
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  placeholder="Search groceries, medicines, hardware, stores..."
-                  className="w-full pl-12 pr-4 py-3.5 rounded-xl bg-surface-container-lowest border border-outline-variant text-sm text-on-surface placeholder:text-on-surface-variant focus:outline-none focus:ring-2 focus:ring-primary-container shadow-sm"
+              {/* Search Bar + Photo Search + Compare */}
+              <div className="space-y-3">
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className="relative flex-1 min-w-[14rem]">
+                    <Search className="w-5 h-5 absolute left-4 top-1/2 -translate-y-1/2 text-on-surface-variant" />
+                    <input
+                      value={search}
+                      onChange={(e) => setSearch(e.target.value)}
+                      placeholder="Search groceries, medicines, hardware, stores..."
+                      className="w-full pl-12 pr-4 py-3 rounded-xl bg-surface-container-lowest border border-outline-variant text-sm text-on-surface placeholder:text-on-surface-variant focus:outline-none focus:ring-2 focus:ring-primary-container shadow-sm"
+                    />
+                  </div>
+                  {search.trim() && (
+                    <button
+                      type="button"
+                      onClick={() => void handleSaveSearchTerm()}
+                      className="px-3.5 py-2.5 rounded-xl border border-outline-variant bg-surface-container-lowest hover:bg-surface-container text-xs font-semibold text-on-surface-variant"
+                    >
+                      Save Search
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setCompareAnchor({ query: search.trim() })}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-secondary-container text-primary-container text-xs font-bold hover:bg-secondary-fixed"
+                  >
+                    <Scale className="w-4 h-4" />
+                    <span>Compare Shops</span>
+                  </button>
+                </div>
+
+                <ReverseSearchPanel
+                  regionFilter={regionFilter}
+                  localityFilter={localityFilter}
+                  onAddToCart={(pid) => void handleAddToCart(pid)}
+                  onFallbackToFindIt={(kw) => {
+                    setFindName(kw);
+                    setTab('find');
+                  }}
                 />
               </div>
 
-              {/* Bengaluru Region Filter */}
+              {/* Bengaluru Region & Locality Filter */}
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2 overflow-x-auto no-scrollbar">
+                <div className="flex flex-wrap items-center gap-2">
                   {REGIONS.map((reg) => (
                     <button
                       key={reg}
                       type="button"
-                      onClick={() => setRegionFilter(reg)}
+                      onClick={() => {
+                        setRegionFilter(reg);
+                        setLocalityFilter('All');
+                      }}
                       className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold transition-colors ${
                         regionFilter === reg
                           ? 'bg-tertiary-container text-on-tertiary shadow-sm'
@@ -504,6 +641,19 @@ export function CustomerDashboard({
                       <span>{reg === 'All' ? 'All Bengaluru Regions' : reg}</span>
                     </button>
                   ))}
+                  <select
+                    value={localityFilter}
+                    onChange={(e) => setLocalityFilter(e.target.value)}
+                    aria-label="Filter by locality"
+                    className="px-3 py-1.5 rounded-full border border-outline-variant bg-surface-container-lowest text-xs font-semibold text-on-surface"
+                  >
+                    <option value="All">All Localities / Areas</option>
+                    {localityOptions.map((loc) => (
+                      <option key={loc} value={loc}>
+                        {loc}
+                      </option>
+                    ))}
+                  </select>
                 </div>
                 <span className="text-[11px] font-medium text-on-surface-variant tabular-nums">
                   {products.length} items shown
@@ -590,6 +740,7 @@ export function CustomerDashboard({
                       setSearch('');
                       setCategory('All');
                       setRegionFilter('All');
+                      setLocalityFilter('All');
                       setSelectedStoreId(null);
                     }}
                     className="px-4 py-2 rounded-lg bg-primary-container text-on-primary text-xs font-semibold"
@@ -637,10 +788,50 @@ export function CustomerDashboard({
                                 {p.storeName} • {p.storeRegion} • {p.distanceKm} km
                               </span>
                             </p>
-                            <h3 className="font-headline text-base font-bold text-on-surface mt-1 leading-snug">
-                              {p.name}
-                            </h3>
-                            <p className="text-xs text-on-surface-variant">{p.variant}</p>
+                            <div className="flex items-start justify-between gap-2 mt-1">
+                              <div>
+                                <h3 className="font-headline text-base font-bold text-on-surface leading-snug">
+                                  {p.name}
+                                </h3>
+                                <p className="text-xs text-on-surface-variant">{p.variant}</p>
+                              </div>
+                              <div className="flex items-center gap-1 shrink-0">
+                                <button
+                                  type="button"
+                                  onClick={() => void handleToggleSaveProduct(p.id)}
+                                  aria-label={`Bookmark ${p.name}`}
+                                  className={`p-1.5 rounded-lg border text-xs transition-colors ${
+                                    savedProductIds.has(p.id)
+                                      ? 'bg-tertiary-fixed border-tertiary-fixed-dim text-tertiary'
+                                      : 'border-outline-variant text-on-surface-variant hover:bg-surface-container'
+                                  }`}
+                                >
+                                  <Bookmark
+                                    className={`w-3.5 h-3.5 ${savedProductIds.has(p.id) ? 'fill-tertiary' : ''}`}
+                                  />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setCompareAnchor({ query: p.name, productId: p.id })
+                                  }
+                                  aria-label={`Compare ${p.name}`}
+                                  className="p-1.5 rounded-lg border border-outline-variant text-on-surface-variant hover:bg-surface-container"
+                                >
+                                  <Scale className="w-3.5 h-3.5" />
+                                </button>
+                                {p.storePhone && (
+                                  <button
+                                    type="button"
+                                    onClick={() => setCallStoreProduct(p)}
+                                    aria-label={`Call ${p.storeName}`}
+                                    className="p-1.5 rounded-lg border border-outline-variant text-primary-container hover:bg-secondary-container"
+                                  >
+                                    <Phone className="w-3.5 h-3.5" />
+                                  </button>
+                                )}
+                              </div>
+                            </div>
                           </div>
                         </div>
 
@@ -959,6 +1150,12 @@ export function CustomerDashboard({
                     </div>
 
                     <div className="space-y-1 pt-2 border-t border-outline-variant/60">
+                      {deliveryFeeTotal > 0 && (
+                        <div className="flex items-center justify-between text-xs text-on-surface-variant tabular-nums">
+                          <span>Local Delivery Fee ({cart.stores.length} store)</span>
+                          <span>+₹{deliveryFeeTotal}</span>
+                        </div>
+                      )}
                       {coinsApplied > 0 && (
                         <div className="flex items-center justify-between text-xs text-secondary-deep font-semibold tabular-nums">
                           <span>Loyalty Discount ({coinsApplied} Coins)</span>
@@ -1501,6 +1698,37 @@ export function CustomerDashboard({
           </section>
         )}
 
+        {/* TAB: GROUP DEALS */}
+        {tab === 'deals' && (
+          <CustomerGroupDealsTab
+            deals={groupDeals}
+            defaultAddress={deliveryAddress}
+            onChanged={refreshCore}
+            onToast={showToast}
+          />
+        )}
+
+        {/* TAB: PROMOS, SAVED & HISTORY */}
+        {tab === 'saved' && (
+          <CustomerSavedAndPromosTab
+            savedOverview={savedOverview}
+            eligiblePromotions={eligiblePromos}
+            onRemoveSaved={async (pid) => {
+              const updated = await api.removeSavedProduct(pid);
+              setSavedOverview(updated);
+            }}
+            onAddToCart={(pid) => void handleAddToCart(pid)}
+            onRerunSearch={(q) => {
+              setSearch(q);
+              setTab('shop');
+            }}
+            onClearHistory={async () => {
+              await api.clearRecentSearches();
+              await refreshCore();
+            }}
+          />
+        )}
+
         {/* TAB 6: FEEDBACK (CUSTOMER END) */}
         {tab === 'feedback' && (
           <section className="space-y-4">
@@ -1517,6 +1745,25 @@ export function CustomerDashboard({
       </main>
 
       <BrandFooter />
+
+      {compareAnchor && (
+        <CompareModal
+          initialQuery={compareAnchor.query}
+          anchorProductId={compareAnchor.productId}
+          regionFilter={regionFilter}
+          localityFilter={localityFilter}
+          onClose={() => setCompareAnchor(null)}
+          onAddToCart={(pid) => void handleAddToCart(pid)}
+        />
+      )}
+
+      {callStoreProduct && (
+        <CallStoreModal
+          product={callStoreProduct}
+          onClose={() => setCallStoreProduct(null)}
+          onCallbackSent={(msg) => showToast('ok', msg)}
+        />
+      )}
     </div>
   );
 }
