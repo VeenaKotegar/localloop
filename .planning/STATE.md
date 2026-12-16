@@ -3,9 +3,8 @@
 - **Active Milestone**: Phase 3 — Live Desktop Chrome Walkthrough & Deployment Sign-Off
 - **Last Completed**: Phase 4 — v3 Marketplace Extensions Pack (all 10 extension modules implemented, migrations `004` + `005` applied to live Supabase `sxeedtcfgpsrzvtzdowg`, advisor warnings cleaned, verified locally + against live Supabase).
 - **Installed Agent/Plugin Workflow**:
-  - Workspace rule & plugin stack: `AGENTS.md` (GSD + Roo/ZooCode/Cline multi-model pattern + Ralph Loop + CodeRabbit checklist)
-  - Ralph Loop backlog: `PRD.md`
-  - GSD native global plugin: `~/.gemini/config/plugins/gsd/`
+  - Antigravity global workflow plugins (`~/.gemini/config/plugins/`): `gsd`, `multi-model-routing`, `ralph-loop`, `coderabbit`
+  - Repository rules: `AGENTS.md` | Ralph Loop backlog: `PRD.md`
 - **Verified Checks**:
   - `npm run typecheck`: PASS (`backend` + `frontend`)
   - `npm test`: PASS (`3/3` suites, `5/5` tests)
