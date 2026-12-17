@@ -48,7 +48,7 @@ export function resolveApiUrl(path: string): string {
 
 export function resolveMediaUrl(url: string | null | undefined): string {
   if (!url) {
-    return '/assets/products/grocery-rice.svg';
+    return '/assets/products/sona-masoori-rice.jpg';
   }
   if (API_BASE && url.startsWith('/uploads/')) {
     return `${API_BASE}${url}`;

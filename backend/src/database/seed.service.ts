@@ -173,7 +173,7 @@ const DEMO_PRODUCTS: readonly ProductSeed[] = [
     threshold: 8,
     salesCount: 42,
     available: true,
-    imageUrl: '/assets/products/grocery-rice.svg',
+    imageUrl: '/assets/products/sona-masoori-rice.jpg',
   },
   {
     storeName: 'Nandi Provisions',
@@ -189,7 +189,7 @@ const DEMO_PRODUCTS: readonly ProductSeed[] = [
     threshold: 5,
     salesCount: 38,
     available: true,
-    imageUrl: '/assets/products/grocery-oil.svg',
+    imageUrl: '/assets/products/groundnut-oil.jpg',
   },
   {
     storeName: 'Nandi Provisions',
@@ -205,7 +205,7 @@ const DEMO_PRODUCTS: readonly ProductSeed[] = [
     threshold: 6,
     salesCount: 29,
     available: true,
-    imageUrl: '/assets/products/grocery-dal.svg',
+    imageUrl: '/assets/products/toor-dal.jpg',
   },
   {
     storeName: 'Nandi Provisions',
@@ -221,7 +221,7 @@ const DEMO_PRODUCTS: readonly ProductSeed[] = [
     threshold: 6,
     salesCount: 51,
     available: true,
-    imageUrl: '/assets/products/grocery-coffee.svg',
+    imageUrl: '/assets/products/filter-coffee.jpg',
   },
   {
     storeName: 'Nandi Provisions',
@@ -237,7 +237,7 @@ const DEMO_PRODUCTS: readonly ProductSeed[] = [
     threshold: 10,
     salesCount: 64,
     available: true,
-    imageUrl: '/assets/products/grocery-milk.svg',
+    imageUrl: '/assets/products/fresh-milk.jpg',
   },
   {
     storeName: 'Koramangala Wellness Pharma',
@@ -253,7 +253,7 @@ const DEMO_PRODUCTS: readonly ProductSeed[] = [
     threshold: 8,
     salesCount: 75,
     available: true,
-    imageUrl: '/assets/products/pharma-tablets.svg',
+    imageUrl: '/assets/products/paracetamol-tablets.jpg',
   },
   {
     storeName: 'Koramangala Wellness Pharma',
@@ -269,7 +269,7 @@ const DEMO_PRODUCTS: readonly ProductSeed[] = [
     threshold: 4,
     salesCount: 14,
     available: true,
-    imageUrl: '/assets/products/pharma-care.svg',
+    imageUrl: '/assets/products/digital-thermometer.jpg',
   },
   {
     storeName: 'Koramangala Wellness Pharma',
@@ -285,7 +285,7 @@ const DEMO_PRODUCTS: readonly ProductSeed[] = [
     threshold: 6,
     salesCount: 27,
     available: true,
-    imageUrl: '/assets/products/pharma-tablets.svg',
+    imageUrl: '/assets/products/ors-hydration.jpg',
   },
   {
     storeName: 'Jayanagar Hardware & Tools',
@@ -301,7 +301,7 @@ const DEMO_PRODUCTS: readonly ProductSeed[] = [
     threshold: 3,
     salesCount: 19,
     available: true,
-    imageUrl: '/assets/products/hardware-lock.svg',
+    imageUrl: '/assets/products/brass-padlock.jpg',
   },
   {
     storeName: 'Jayanagar Hardware & Tools',
@@ -317,7 +317,7 @@ const DEMO_PRODUCTS: readonly ProductSeed[] = [
     threshold: 10,
     salesCount: 33,
     available: true,
-    imageUrl: '/assets/products/hardware-tools.svg',
+    imageUrl: '/assets/products/ptfe-tape.jpg',
   },
   {
     storeName: 'Basavanagudi Handloom House',
@@ -333,7 +333,7 @@ const DEMO_PRODUCTS: readonly ProductSeed[] = [
     threshold: 3,
     salesCount: 21,
     available: true,
-    imageUrl: '/assets/products/clothing-kurta.svg',
+    imageUrl: '/assets/products/cotton-kurta.jpg',
   },
   {
     storeName: 'Basavanagudi Handloom House',
@@ -349,7 +349,7 @@ const DEMO_PRODUCTS: readonly ProductSeed[] = [
     threshold: 4,
     salesCount: 12,
     available: true,
-    imageUrl: '/assets/products/clothing-kurta.svg',
+    imageUrl: '/assets/products/cotton-stole.jpg',
   },
   {
     storeName: 'Whitefield Spark Electricals',
@@ -365,7 +365,7 @@ const DEMO_PRODUCTS: readonly ProductSeed[] = [
     threshold: 5,
     salesCount: 44,
     available: true,
-    imageUrl: '/assets/products/electronics-bulb.svg',
+    imageUrl: '/assets/products/led-bulb.jpg',
   },
   {
     storeName: 'Whitefield Spark Electricals',
@@ -381,7 +381,7 @@ const DEMO_PRODUCTS: readonly ProductSeed[] = [
     threshold: 4,
     salesCount: 16,
     available: true,
-    imageUrl: '/assets/products/electronics-bulb.svg',
+    imageUrl: '/assets/products/surge-extension.jpg',
   },
   {
     storeName: 'Malleswaram Book & Craft',
@@ -397,7 +397,7 @@ const DEMO_PRODUCTS: readonly ProductSeed[] = [
     threshold: 6,
     salesCount: 25,
     available: true,
-    imageUrl: '/assets/products/other-stationery.svg',
+    imageUrl: '/assets/products/kraft-notebooks.jpg',
   },
   {
     storeName: 'Devanahalli Farm Organics',
@@ -413,7 +413,7 @@ const DEMO_PRODUCTS: readonly ProductSeed[] = [
     threshold: 5,
     salesCount: 31,
     available: true,
-    imageUrl: '/assets/products/grocery-greens.svg',
+    imageUrl: '/assets/products/tomato-greens-basket.jpg',
   },
   {
     storeName: 'Devanahalli Farm Organics',
@@ -429,7 +429,7 @@ const DEMO_PRODUCTS: readonly ProductSeed[] = [
     threshold: 4,
     salesCount: 11,
     available: true,
-    imageUrl: '/assets/products/grocery-oil.svg',
+    imageUrl: '/assets/products/sesame-oil.jpg',
   },
   {
     storeName: 'Doddaballapura Herbals',
@@ -445,7 +445,7 @@ const DEMO_PRODUCTS: readonly ProductSeed[] = [
     threshold: 5,
     salesCount: 18,
     available: true,
-    imageUrl: '/assets/products/pharma-care.svg',
+    imageUrl: '/assets/products/tulsi-ginger-herbal.jpg',
   },
   {
     storeName: 'Hoskote Millets & Spices',
@@ -461,7 +461,7 @@ const DEMO_PRODUCTS: readonly ProductSeed[] = [
     threshold: 6,
     salesCount: 22,
     available: true,
-    imageUrl: '/assets/products/grocery-rice.svg',
+    imageUrl: '/assets/products/foxtail-millet.jpg',
   },
   {
     storeName: 'Hoskote Millets & Spices',
@@ -477,7 +477,7 @@ const DEMO_PRODUCTS: readonly ProductSeed[] = [
     threshold: 4,
     salesCount: 15,
     available: true,
-    imageUrl: '/assets/products/grocery-rice.svg',
+    imageUrl: '/assets/products/idli-rice.jpg',
   },
   {
     storeName: 'Nelamangala Home Appliances',
@@ -493,7 +493,7 @@ const DEMO_PRODUCTS: readonly ProductSeed[] = [
     threshold: 3,
     salesCount: 9,
     available: true,
-    imageUrl: '/assets/products/electronics-bulb.svg',
+    imageUrl: '/assets/products/electric-kettle.jpg',
   },
 ];
 
@@ -842,7 +842,7 @@ export class SeedService implements OnModuleInit {
 
       const brandRes = await tx.query<{ id: string }>(
         `INSERT INTO brands (owner_id, name, slug, logo_url, description, category, contact_phone)
-         VALUES ($1, 'Nandi Heritage Bazaar', 'nandi-heritage', '/assets/products/grocery-rice.svg',
+         VALUES ($1, 'Nandi Heritage Bazaar', 'nandi-heritage', '/assets/products/nandi-heritage-brand.jpg',
                  'Family-run Bengaluru neighbourhood grocer sourcing direct from Karnataka farms.',
                  'Grocery', '9876500002')
          RETURNING id`,

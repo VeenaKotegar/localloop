@@ -136,12 +136,12 @@ interface ProductRow extends Record<string, unknown> {
 }
 
 const DEFAULT_CATEGORY_IMAGE: Record<StoreCategory, string> = {
-  Grocery: '/assets/products/grocery-rice.svg',
-  Pharma: '/assets/products/pharma-tablets.svg',
-  Hardware: '/assets/products/hardware-lock.svg',
-  Clothing: '/assets/products/clothing-kurta.svg',
-  Electronics: '/assets/products/electronics-bulb.svg',
-  Other: '/assets/products/other-stationery.svg',
+  Grocery: '/assets/products/sona-masoori-rice.jpg',
+  Pharma: '/assets/products/paracetamol-tablets.jpg',
+  Hardware: '/assets/products/brass-padlock.jpg',
+  Clothing: '/assets/products/cotton-kurta.jpg',
+  Electronics: '/assets/products/led-bulb.jpg',
+  Other: '/assets/products/kraft-notebooks.jpg',
 };
 
 @Injectable()

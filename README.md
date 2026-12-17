@@ -95,7 +95,7 @@ Designed in Google Stitch (`projects/6047353098360636176`, design system `assets
 │   │   └── subscriptions/       # Simulated Monthly & 12-Month Annual plans, invoices & entitlements
 │   └── test/                    # PostgreSQL E2E test suite (app.e2e-spec.ts)
 ├── frontend/                    # React + TypeScript + Vite + Tailwind CSS web app
-│   ├── public/assets/products/  # 13 local SVG product illustrations
+│   ├── public/assets/products/  # 22 real product & brand photographs (.jpg)
 │   ├── src/
 │   │   ├── api/client.ts        # Typed REST client (supports VITE_API_URL)
 │   │   ├── components/          # BrandHeader, AuthModal, ChatbotWidget, FeedbackSection, Discovery/Extension Panels
