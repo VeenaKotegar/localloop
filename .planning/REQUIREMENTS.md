@@ -24,3 +24,6 @@
 | REQ-20 | Phone-call ordering & callback inbox (`order_source = 'PHONE'`) | Done | Phase 4 |
 | REQ-21 | Simulated delivery commission ledger, refunds & settlement statements (`BillingModule`) | Done | Phase 4 |
 | REQ-22 | Monthly & 12-month annual simulated subscription plans (`SubscriptionsModule`) | Done | Phase 4 |
+| REQ-23 | Personal customer invite/referral code (`LOOP-...`), validation & Send Invite share card in Coins tab | Done | Phase 5 |
+| REQ-24 | Invite code & `?invite=` pre-fill during Customer Sign Up (`AuthModal`) and 1st-Order Cart (`CustomerCartDrawer`) | Done | Phase 5 |
+| REQ-25 | Atomic 1st-order `Completed` payout (`MIN(200, FLOOR(total))` up to 200 Coins for new user + `50` inviter coins, anti-self-referral & cancel safety) | Done | Phase 5 |

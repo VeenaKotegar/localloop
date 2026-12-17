@@ -648,9 +648,294 @@ describe('LOCALLOOP Full-Stack API (PostgreSQL E2E)', () => {
       .set('Authorization', `Bearer ${retailer.accessToken}`)
       .expect(201);
 
+    // 20. Customer Invite & Referral Code (Up to 200 Bonus Coins on 1st Completed Order)
+    const refValidateRes = await request(server)
+      .get('/api/loyalty/referral/validate?code=LOOP-KARTHIK')
+      .expect(200);
+    const refValidation = refValidateRes.body as {
+      valid: boolean;
+      code: string;
+      referrerName: string | null;
+      maxBonusCoins: number;
+    };
+    expect(refValidation.valid).toBe(true);
+    expect(refValidation.code).toBe('LOOP-KARTHIK');
+    expect(refValidation.referrerName).toBe('Karthik Subramanian');
+    expect(refValidation.maxBonusCoins).toBe(200);
+
+    const karthikBeforeLoyalty = await request(server)
+      .get('/api/loyalty')
+      .set('Authorization', `Bearer ${customer.accessToken}`)
+      .expect(200);
+    const karthikBeforePassport = karthikBeforeLoyalty.body as {
+      pointsBalance: number;
+      referralCode: string;
+    };
+    expect(karthikBeforePassport.referralCode).toBe('LOOP-KARTHIK');
+    const karthikBeforeBalance = karthikBeforePassport.pointsBalance;
+
+    const inviteProdRes = await request(server)
+      .post('/api/products')
+      .set('Authorization', `Bearer ${retailer.accessToken}`)
+      .send({
+        name: 'Invite Bonus Test Rice',
+        category: 'Grocery',
+        variant: '5 kg',
+        description: 'Dedicated test product for 1st-order referral bonus',
+        costPrice: 180,
+        price: 250,
+        mrp: 280,
+        stock: 10,
+        lowStockThreshold: 2,
+      })
+      .expect(201);
+    const inviteProd = inviteProdRes.body as ProductBody;
+
+    // Customer B registers using LOOP-KARTHIK -> places ₹250 1st order -> earns 200 bonus + 5 base coins; Karthik earns +50
+    const regBRes = await request(server)
+      .post('/api/auth/register/customer')
+      .send({
+        name: 'Ananya Referral',
+        phone: '9876599001',
+        pincode: '560038',
+        locality: 'Indiranagar',
+        region: 'Bangalore City',
+        pin: '1234',
+        referralCode: 'loop-karthik',
+      })
+      .expect(201);
+    const customerB = regBRes.body as LoginBody & { user: { referralCode?: string } };
+    expect(customerB.user.referralCode).toMatch(/^LOOP-/);
+
+    const bInitialLoyalty = await request(server)
+      .get('/api/loyalty')
+      .set('Authorization', `Bearer ${customerB.accessToken}`)
+      .expect(200);
+    const bInitialPassport = bInitialLoyalty.body as {
+      pointsBalance: number;
+      hasEligibleFirstOrder: boolean;
+      receivedReferral: {
+        referrerName: string;
+        codeUsed: string;
+        status: string;
+        refereeBonusCoins: number;
+      } | null;
+    };
+    expect(bInitialPassport.pointsBalance).toBe(0);
+    expect(bInitialPassport.hasEligibleFirstOrder).toBe(true);
+    expect(bInitialPassport.receivedReferral).toEqual({
+      referrerName: 'Karthik Subramanian',
+      codeUsed: 'LOOP-KARTHIK',
+      status: 'Registered',
+      refereeBonusCoins: 0,
+    });
+
+    await request(server)
+      .post('/api/cart/items')
+      .set('Authorization', `Bearer ${customerB.accessToken}`)
+      .send({ productId: inviteProd.id, qty: 1 })
+      .expect(201);
+
+    const bFirstCheckout = await request(server)
+      .post('/api/orders/checkout')
+      .set('Authorization', `Bearer ${customerB.accessToken}`)
+      .send({
+        mode: 'Pickup',
+        paymentMethod: 'COD',
+        idempotencyKey: 'ref-b-first-order',
+      })
+      .expect(201);
+    const bFirstOrder = (bFirstCheckout.body as OrderBody[])[0];
+
+    const bPendingLoyalty = await request(server)
+      .get('/api/loyalty')
+      .set('Authorization', `Bearer ${customerB.accessToken}`)
+      .expect(200);
+    expect(
+      (bPendingLoyalty.body as { receivedReferral: { status: string } | null })
+        .receivedReferral?.status,
+    ).toBe('PendingOrder');
+
+    await request(server)
+      .patch(`/api/orders/${bFirstOrder.id}/status`)
+      .set('Authorization', `Bearer ${retailer.accessToken}`)
+      .send({ status: 'Accepted' })
+      .expect(200);
+    await request(server)
+      .patch(`/api/orders/${bFirstOrder.id}/status`)
+      .set('Authorization', `Bearer ${retailer.accessToken}`)
+      .send({ status: 'Completed' })
+      .expect(200);
+
+    const bAfterLoyalty = await request(server)
+      .get('/api/loyalty')
+      .set('Authorization', `Bearer ${customerB.accessToken}`)
+      .expect(200);
+    const bAfterPassport = bAfterLoyalty.body as {
+      pointsBalance: number;
+      hasEligibleFirstOrder: boolean;
+      receivedReferral: { status: string; refereeBonusCoins: number } | null;
+    };
+    expect(bAfterPassport.pointsBalance).toBe(205); // 200 invite bonus + floor(250 / 50)
+    expect(bAfterPassport.hasEligibleFirstOrder).toBe(false);
+    expect(bAfterPassport.receivedReferral?.status).toBe('Awarded');
+    expect(bAfterPassport.receivedReferral?.refereeBonusCoins).toBe(200);
+
+    const karthikMidLoyalty = await request(server)
+      .get('/api/loyalty')
+      .set('Authorization', `Bearer ${customer.accessToken}`)
+      .expect(200);
+    const karthikMidPassport = karthikMidLoyalty.body as {
+      pointsBalance: number;
+      invitedReferrals: Array<{
+        refereeName: string;
+        codeUsed: string;
+        status: string;
+        refereeBonusCoins: number;
+        referrerBonusCoins: number;
+      }>;
+    };
+    expect(karthikMidPassport.pointsBalance).toBe(karthikBeforeBalance + 50);
+    expect(
+      karthikMidPassport.invitedReferrals.some(
+        (r) =>
+          r.refereeName === 'Ananya Referral' &&
+          r.codeUsed === 'LOOP-KARTHIK' &&
+          r.status === 'Awarded' &&
+          r.refereeBonusCoins === 200 &&
+          r.referrerBonusCoins === 50,
+      ),
+    ).toBe(true);
+
+    // 2nd order attempt with referral code must be rejected (409)
+    await request(server)
+      .post('/api/cart/items')
+      .set('Authorization', `Bearer ${customerB.accessToken}`)
+      .send({ productId: inviteProd.id, qty: 1 })
+      .expect(201);
+    await request(server)
+      .post('/api/orders/checkout')
+      .set('Authorization', `Bearer ${customerB.accessToken}`)
+      .send({
+        mode: 'Pickup',
+        paymentMethod: 'COD',
+        referralCode: 'LOOP-MEENA',
+        idempotencyKey: 'ref-b-second-order-blocked',
+      })
+      .expect(409);
+
+    // Customer C registers without code -> self-referral blocked -> binds LOOP-KARTHIK -> cancels -> reverts to Registered -> retries & awarded
+    const regCRes = await request(server)
+      .post('/api/auth/register/customer')
+      .send({
+        name: 'Rohan Retry',
+        phone: '9876599002',
+        pincode: '560038',
+        locality: 'Indiranagar',
+        region: 'Bangalore City',
+        pin: '1234',
+      })
+      .expect(201);
+    const customerC = regCRes.body as LoginBody & { user: { referralCode?: string } };
+    expect(customerC.user.referralCode).toBeDefined();
+
+    await request(server)
+      .post('/api/cart/items')
+      .set('Authorization', `Bearer ${customerC.accessToken}`)
+      .send({ productId: inviteProd.id, qty: 1 })
+      .expect(201);
+
+    const selfRefRes = await request(server)
+      .post('/api/orders/checkout')
+      .set('Authorization', `Bearer ${customerC.accessToken}`)
+      .send({
+        mode: 'Pickup',
+        paymentMethod: 'COD',
+        referralCode: customerC.user.referralCode,
+        idempotencyKey: 'ref-c-self-blocked',
+      });
+    expect([400, 409]).toContain(selfRefRes.status);
+
+    const cCancelCheckout = await request(server)
+      .post('/api/orders/checkout')
+      .set('Authorization', `Bearer ${customerC.accessToken}`)
+      .send({
+        mode: 'Pickup',
+        paymentMethod: 'COD',
+        referralCode: 'LOOP-KARTHIK',
+        idempotencyKey: 'ref-c-cancel-first',
+      })
+      .expect(201);
+    const cCancelledOrder = (cCancelCheckout.body as OrderBody[])[0];
+
+    await request(server)
+      .patch(`/api/orders/${cCancelledOrder.id}/status`)
+      .set('Authorization', `Bearer ${customerC.accessToken}`)
+      .send({ status: 'Cancelled' })
+      .expect(200);
+
+    const cAfterCancelLoyalty = await request(server)
+      .get('/api/loyalty')
+      .set('Authorization', `Bearer ${customerC.accessToken}`)
+      .expect(200);
+    const cAfterCancelPassport = cAfterCancelLoyalty.body as {
+      hasEligibleFirstOrder: boolean;
+      receivedReferral: { status: string; codeUsed: string } | null;
+    };
+    expect(cAfterCancelPassport.hasEligibleFirstOrder).toBe(true);
+    expect(cAfterCancelPassport.receivedReferral?.codeUsed).toBe('LOOP-KARTHIK');
+    expect(cAfterCancelPassport.receivedReferral?.status).toBe('Registered');
+
+    await request(server)
+      .post('/api/cart/items')
+      .set('Authorization', `Bearer ${customerC.accessToken}`)
+      .send({ productId: inviteProd.id, qty: 1 })
+      .expect(201);
+
+    const cRetryCheckout = await request(server)
+      .post('/api/orders/checkout')
+      .set('Authorization', `Bearer ${customerC.accessToken}`)
+      .send({
+        mode: 'Pickup',
+        paymentMethod: 'COD',
+        idempotencyKey: 'ref-c-retry-success',
+      })
+      .expect(201);
+    const cRetryOrder = (cRetryCheckout.body as OrderBody[])[0];
+
+    await request(server)
+      .patch(`/api/orders/${cRetryOrder.id}/status`)
+      .set('Authorization', `Bearer ${retailer.accessToken}`)
+      .send({ status: 'Accepted' })
+      .expect(200);
+    await request(server)
+      .patch(`/api/orders/${cRetryOrder.id}/status`)
+      .set('Authorization', `Bearer ${retailer.accessToken}`)
+      .send({ status: 'Completed' })
+      .expect(200);
+
+    const cFinalLoyalty = await request(server)
+      .get('/api/loyalty')
+      .set('Authorization', `Bearer ${customerC.accessToken}`)
+      .expect(200);
+    const cFinalPassport = cFinalLoyalty.body as {
+      pointsBalance: number;
+      receivedReferral: { status: string } | null;
+    };
+    expect(cFinalPassport.pointsBalance).toBe(205);
+    expect(cFinalPassport.receivedReferral?.status).toBe('Awarded');
+
+    const karthikFinalLoyalty = await request(server)
+      .get('/api/loyalty')
+      .set('Authorization', `Bearer ${customer.accessToken}`)
+      .expect(200);
+    expect(
+      (karthikFinalLoyalty.body as { pointsBalance: number }).pointsBalance,
+    ).toBe(karthikBeforeBalance + 100);
+
     // 19. Reset Demo Data restores clean seed
     const resetRes = await request(server).post('/api/demo/reset').expect(201);
     expect((resetRes.body as { stores: number; products: number }).stores).toBe(10);
     expect((resetRes.body as { stores: number; products: number }).products).toBe(21);
-  }, 45000);
+  }, 60000);
 });

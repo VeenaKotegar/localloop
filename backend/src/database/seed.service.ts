@@ -548,6 +548,7 @@ export class SeedService implements OnModuleInit {
     return this.db.transaction(async (tx) => {
       await this.ensureExtensionCatalog(tx);
 
+      await tx.query('DELETE FROM customer_referrals');
       await tx.query('DELETE FROM platform_ledger');
       await tx.query('DELETE FROM retailer_settlements');
       await tx.query('DELETE FROM subscription_events');
@@ -575,16 +576,16 @@ export class SeedService implements OnModuleInit {
 
       // Seed demo customer (Bangalore City) + second customer (Bengaluru Rural)
       const karthikRes = await tx.query<{ id: string }>(
-        `INSERT INTO profiles (role, name, phone, pincode, region, locality, pin_hash, is_demo)
-         VALUES ('customer', 'Karthik Subramanian', '9876500001', '560038', 'Bangalore City', '100ft Rd, Indiranagar', $1, true)
+        `INSERT INTO profiles (role, name, phone, pincode, region, locality, referral_code, pin_hash, is_demo)
+         VALUES ('customer', 'Karthik Subramanian', '9876500001', '560038', 'Bangalore City', '100ft Rd, Indiranagar', 'LOOP-KARTHIK', $1, true)
          RETURNING id`,
         [demoPinHash],
       );
       const karthikId = karthikRes.rows[0].id;
 
       const meenakshiRes = await tx.query<{ id: string }>(
-        `INSERT INTO profiles (role, name, phone, pincode, region, locality, pin_hash, is_demo)
-         VALUES ('customer', 'Meenakshi Sundaram', '9876500003', '562110', 'Bengaluru Rural', 'Fort Rd, Devanahalli', $1, false)
+        `INSERT INTO profiles (role, name, phone, pincode, region, locality, referral_code, pin_hash, is_demo)
+         VALUES ('customer', 'Meenakshi Sundaram', '9876500003', '562110', 'Bengaluru Rural', 'Fort Rd, Devanahalli', 'LOOP-MEENA', $1, false)
          RETURNING id`,
         [demoPinHash],
       );

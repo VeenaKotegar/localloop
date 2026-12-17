@@ -63,6 +63,34 @@ export type OrderStatus =
 
 export type RequestStatus = 'Open' | 'Fulfilled' | 'Closed';
 
+export type ReferralStatus = 'Registered' | 'PendingOrder' | 'Awarded';
+
+export interface ReferralInviteView {
+  id: string;
+  refereeName: string;
+  codeUsed: string;
+  status: ReferralStatus;
+  refereeBonusCoins: number;
+  referrerBonusCoins: number;
+  awardedAt: string | null;
+  createdAt: string;
+}
+
+export interface ReceivedReferralView {
+  referrerName: string;
+  codeUsed: string;
+  status: ReferralStatus;
+  refereeBonusCoins: number;
+}
+
+export interface ReferralValidationView {
+  valid: boolean;
+  code: string;
+  referrerName: string | null;
+  maxBonusCoins: number;
+  message: string;
+}
+
 export interface AuthUser {
   sub: string;
   role: UserRole;
@@ -71,6 +99,7 @@ export interface AuthUser {
   pincode: string;
   locality: string;
   region?: Region;
+  referralCode?: string;
   storeId?: string;
   storeName?: string;
 }
@@ -621,6 +650,10 @@ export interface LoyaltyPassport {
   totalEarned: number;
   totalRedeemed: number;
   completedSpend: number;
+  referralCode: string | null;
+  hasEligibleFirstOrder: boolean;
+  receivedReferral: ReceivedReferralView | null;
+  invitedReferrals: ReferralInviteView[];
   rewards: LoyaltyReward[];
   ledger: LoyaltyLedgerEntry[];
 }

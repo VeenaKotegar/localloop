@@ -168,6 +168,18 @@ export function calculateOrderLoyaltyPoints(total: number): number {
   return baseCoins + bulkBonus;
 }
 
+/**
+ * Invite 1st-Order Referral Bonus (up to 200 Coins):
+ * - Invited new shoppers earn full 200 Coins on a 1st Completed order >= ₹200.
+ * - Below ₹200, earns FLOOR(total) coins capped below order value.
+ */
+export function calculateInviteFirstOrderBonus(total: number): number {
+  if (!Number.isFinite(total) || total <= 0) {
+    return 0;
+  }
+  return total >= 200 ? 200 : Math.floor(total);
+}
+
 export interface PhoneCallbackView {
   id: string;
   storeId: string;
@@ -349,9 +361,65 @@ export class OrdersService {
 
       const grandGross = storeEntries.reduce((sum, s) => sum + s.gross, 0);
 
+      // Lock customer profile upfront for loyalty balance checks and 1st-order invite attribution
+      await tx.query('SELECT id FROM profiles WHERE id = $1 FOR UPDATE', [customer.sub]);
+
+      const priorOrdersRes = await tx.query<{ cnt: number }>(
+        `SELECT COUNT(*)::int AS cnt
+         FROM orders
+         WHERE customer_id = $1 AND status IN ('Pending', 'Accepted', 'Ready', 'Completed')`,
+        [customer.sub],
+      );
+      const priorOrderCount = Number(priorOrdersRes.rows[0]?.cnt ?? 0);
+
+      const inviteCode = dto.referralCode?.trim().toUpperCase() ?? '';
+      if (inviteCode.length > 0) {
+        if (priorOrderCount > 0) {
+          throw new ConflictException('Invite codes can only be applied on your 1st order');
+        }
+        const referrerRes = await tx.query<{
+          id: string;
+          role: string;
+          referral_code: string | null;
+        }>(
+          'SELECT id, role, referral_code FROM profiles WHERE UPPER(referral_code) = $1',
+          [inviteCode],
+        );
+        const referrer = referrerRes.rows[0];
+        if (!referrer || referrer.role !== 'customer' || !referrer.referral_code) {
+          throw new BadRequestException('Invalid invite or referral code');
+        }
+        if (referrer.id === customer.sub) {
+          throw new BadRequestException('You cannot apply your own invite code');
+        }
+
+        const existingRefRes = await tx.query<{
+          id: string;
+          referrer_id: string;
+          status: string;
+        }>(
+          'SELECT id, referrer_id, status FROM customer_referrals WHERE referee_id = $1 FOR UPDATE',
+          [customer.sub],
+        );
+        const existingRef = existingRefRes.rows[0];
+        if (existingRef) {
+          if (existingRef.status !== 'Registered') {
+            throw new ConflictException('Referral bonus is already linked or awarded');
+          }
+          if (existingRef.referrer_id !== referrer.id) {
+            throw new ConflictException('An invite code is already linked to your account');
+          }
+        } else {
+          await tx.query(
+            `INSERT INTO customer_referrals (referrer_id, referee_id, code_used, status)
+             VALUES ($1, $2, $3, 'Registered')`,
+            [referrer.id, customer.sub, referrer.referral_code],
+          );
+        }
+      }
+
       let coinsAppliedTotal = 0;
       if (requestedCoins > 0) {
-        await tx.query('SELECT id FROM profiles WHERE id = $1 FOR UPDATE', [customer.sub]);
         const balRes = await tx.query<{ balance: string | number }>(
           `SELECT COALESCE(SUM(points_delta), 0)::int AS balance
            FROM loyalty_ledger
@@ -377,6 +445,8 @@ export class OrdersService {
 
       let remainingCoins = coinsAppliedTotal;
       const createdOrderIds: string[] = [];
+      let qualifyingOrderId: string | null = null;
+      let qualifyingOrderTotal = -1;
 
       for (const entry of storeEntries) {
         const storeDiscount = Math.min(remainingCoins, Math.floor(entry.gross));
@@ -412,6 +482,10 @@ export class OrdersService {
         );
         const orderId = orderRes.rows[0].id;
         createdOrderIds.push(orderId);
+        if (netTotal > qualifyingOrderTotal) {
+          qualifyingOrderTotal = netTotal;
+          qualifyingOrderId = orderId;
+        }
 
         for (const item of entry.storeItems) {
           const reserveRes = await tx.query<{ reserved: boolean }>(
@@ -432,6 +506,23 @@ export class OrdersService {
               item.cart_qty,
               Number(item.price),
             ],
+          );
+        }
+      }
+
+      if (priorOrderCount === 0 && qualifyingOrderId) {
+        const pendingRef = await tx.query<{ id: string }>(
+          `SELECT id FROM customer_referrals
+           WHERE referee_id = $1 AND status = 'Registered'
+           FOR UPDATE`,
+          [customer.sub],
+        );
+        if (pendingRef.rows[0]) {
+          await tx.query(
+            `UPDATE customer_referrals
+             SET status = 'PendingOrder', qualifying_order_id = $2
+             WHERE id = $1`,
+            [pendingRef.rows[0].id, qualifyingOrderId],
           );
         }
       }
@@ -761,6 +852,13 @@ export class OrdersService {
             ],
           );
         }
+
+        await tx.query(
+          `UPDATE customer_referrals
+           SET status = 'Registered', qualifying_order_id = NULL
+           WHERE qualifying_order_id = $1 AND status = 'PendingOrder'`,
+          [order.id],
+        );
       }
 
       let pointsEarned = Number(order.points_earned);
@@ -783,6 +881,55 @@ export class OrdersService {
               ],
             );
           }
+        }
+
+        const referralRes = await tx.query<{
+          id: string;
+          referrer_id: string;
+          referee_id: string;
+          code_used: string;
+        }>(
+          `SELECT id, referrer_id, referee_id, code_used
+           FROM customer_referrals
+           WHERE qualifying_order_id = $1 AND status = 'PendingOrder'
+           FOR UPDATE`,
+          [order.id],
+        );
+        const refRow = referralRes.rows[0];
+        if (refRow) {
+          const refereeBonus = calculateInviteFirstOrderBonus(Number(order.total));
+          const referrerBonus = 50;
+          if (refereeBonus > 0) {
+            await tx.query(
+              `INSERT INTO loyalty_ledger (customer_id, order_id, points_delta, kind, description)
+               VALUES ($1, $2, $3, 'EARNED', $4)`,
+              [
+                refRow.referee_id,
+                order.id,
+                refereeBonus,
+                `Invite 1st-Order Bonus (+${refereeBonus} Coins) via ${refRow.code_used} on Order ${order.order_code}`,
+              ],
+            );
+          }
+          await tx.query(
+            `INSERT INTO loyalty_ledger (customer_id, order_id, points_delta, kind, description)
+             VALUES ($1, $2, $3, 'EARNED', $4)`,
+            [
+              refRow.referrer_id,
+              order.id,
+              referrerBonus,
+              `Invite Reward (+${referrerBonus} Coins) for friend's 1st Completed Order (${refRow.code_used})`,
+            ],
+          );
+          await tx.query(
+            `UPDATE customer_referrals
+             SET status = 'Awarded',
+                 referee_bonus_coins = $2,
+                 referrer_bonus_coins = $3,
+                 awarded_at = now()
+             WHERE id = $1`,
+            [refRow.id, refereeBonus, referrerBonus],
+          );
         }
 
         const setRes = await tx.query<{

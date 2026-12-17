@@ -1,11 +1,18 @@
-import { useState, type FormEvent } from 'react';
-import { X, Store, ShoppingBasket } from 'lucide-react';
+import { useEffect, useState, type FormEvent } from 'react';
+import { Gift, ShoppingBasket, Store, X } from 'lucide-react';
 import { api, ApiError } from '../api/client';
-import type { AuthResponse, Region, StoreCategory, UserRole } from '../types';
+import type {
+  AuthResponse,
+  ReferralValidationView,
+  Region,
+  StoreCategory,
+  UserRole,
+} from '../types';
 
 interface AuthModalProps {
   initialRole: UserRole;
   initialMode: 'login' | 'register';
+  initialInviteCode?: string;
   onClose: () => void;
   onSuccess: (auth: AuthResponse) => void;
 }
@@ -24,6 +31,7 @@ const REGIONS: readonly Region[] = ['Bangalore City', 'Bengaluru Rural'];
 export function AuthModal({
   initialRole,
   initialMode,
+  initialInviteCode,
   onClose,
   onSuccess,
 }: AuthModalProps) {
@@ -35,11 +43,36 @@ export function AuthModal({
   const [pincode, setPincode] = useState('560038');
   const [locality, setLocality] = useState('Indiranagar, Bangalore City');
   const [pin, setPin] = useState('');
+  const [referralCode, setReferralCode] = useState(initialInviteCode ?? '');
+  const [referralCheck, setReferralCheck] = useState<ReferralValidationView | null>(null);
   const [storeName, setStoreName] = useState('');
   const [storeCategory, setStoreCategory] = useState<StoreCategory>('Grocery');
   const [offer, setOffer] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const clean = referralCode.trim();
+    if (mode !== 'register' || role !== 'customer' || clean.length < 4) {
+      setReferralCheck(null);
+      return;
+    }
+    let cancelled = false;
+    const timer = setTimeout(() => {
+      api
+        .validateReferralCode(clean)
+        .then((res) => {
+          if (!cancelled) setReferralCheck(res);
+        })
+        .catch(() => {
+          if (!cancelled) setReferralCheck(null);
+        });
+    }, 250);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [referralCode, mode, role]);
 
   function handleRegionSelect(next: Region) {
     setRegion(next);
@@ -72,6 +105,7 @@ export function AuthModal({
           locality: locality.trim(),
           region,
           pin: pin.trim(),
+          referralCode: referralCode.trim() || undefined,
         });
       } else {
         res = await api.registerRetailer({
@@ -264,6 +298,31 @@ export function AuthModal({
                   />
                 </div>
               </div>
+
+              {role === 'customer' && (
+                <div className="p-3 rounded-lg bg-secondary-container/40 border border-secondary-fixed-dim space-y-1.5">
+                  <label className="flex items-center gap-1.5 text-xs font-semibold text-primary">
+                    <Gift className="w-3.5 h-3.5 text-tertiary" />
+                    <span>Invite / Referral Code (optional — get up to 200 Coins on 1st order)</span>
+                  </label>
+                  <input
+                    value={referralCode}
+                    onChange={(e) => setReferralCode(e.target.value.toUpperCase())}
+                    placeholder="e.g. LOOP-KARTHIK"
+                    maxLength={32}
+                    className="w-full px-3 py-2 rounded-lg border border-outline-variant bg-surface-container-lowest text-xs font-mono uppercase tracking-wide focus:outline-none focus:ring-2 focus:ring-primary-container"
+                  />
+                  {referralCheck && (
+                    <p
+                      className={`text-[11px] font-medium ${
+                        referralCheck.valid ? 'text-secondary-deep' : 'text-error'
+                      }`}
+                    >
+                      {referralCheck.message}
+                    </p>
+                  )}
+                </div>
+              )}
 
               {role === 'retailer' && (
                 <>

@@ -3,9 +3,12 @@ import {
   Award,
   Bookmark,
   Camera,
+  Check,
   CheckCircle2,
   Coins,
+  Copy,
   Flame,
+  Gift,
   LogOut,
   MapPin,
   Megaphone,
@@ -17,6 +20,7 @@ import {
   ReceiptText,
   Scale,
   Search,
+  Share2,
   ShoppingBag,
   ShoppingBasket,
   Users,
@@ -140,6 +144,8 @@ export function CustomerDashboard({
   const [cardExpiry, setCardExpiry] = useState('08/28');
   const [useCoins, setUseCoins] = useState(false);
   const [coinsToUseInput, setCoinsToUseInput] = useState(0);
+  const [checkoutReferralCode, setCheckoutReferralCode] = useState('');
+  const [copiedInvite, setCopiedInvite] = useState<'code' | 'link' | null>(null);
   const [deliveryAddress, setDeliveryAddress] = useState(
     `${user.locality}, ${user.pincode}`,
   );
@@ -369,9 +375,11 @@ export function CustomerDashboard({
         coinsToUse: coinsApplied > 0 ? coinsApplied : undefined,
         address: checkoutMode === 'Delivery' ? deliveryAddress : undefined,
         idempotencyKey,
+        referralCode: checkoutReferralCode.trim() || undefined,
       });
       setUseCoins(false);
       setCoinsToUseInput(0);
+      setCheckoutReferralCode('');
       setCartOpen(false);
       showToast(
         'ok',
@@ -471,6 +479,24 @@ export function CustomerDashboard({
         'err',
         err instanceof ApiError ? err.message : 'Redemption failed',
       );
+    }
+  }
+
+  async function handleCopyInvite(kind: 'code' | 'link') {
+    const code = loyalty?.referralCode || user.referralCode;
+    if (!code) return;
+    const text =
+      kind === 'code'
+        ? code
+        : `Join LOCALLOOP using my invite code ${code} (${window.location.origin}/?invite=${encodeURIComponent(
+            code,
+          )}) to get up to 200 Coins on your 1st order!`;
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedInvite(kind);
+      setTimeout(() => setCopiedInvite(null), 1800);
+    } catch {
+      showToast('ok', text);
     }
   }
 
@@ -1427,6 +1453,101 @@ export function CustomerDashboard({
               </div>
             </div>
 
+            {/* Send Invite Code & Track Friends */}
+            <div className="bg-white border border-zinc-200/90 rounded-xl p-4 space-y-3 shadow-sm">
+              <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+                <div className="space-y-1">
+                  <div className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-emerald-50 border border-emerald-200 text-emerald-700 text-[10px] font-bold">
+                    <Gift className="w-3 h-3" />
+                    <span>Invite Friends · 200 Coins on 1st Order</span>
+                  </div>
+                  <h2 className="font-headline text-sm sm:text-base font-bold text-zinc-950">
+                    Send Your Invite Code
+                  </h2>
+                  <p className="text-xs text-zinc-500">
+                    New users who join with your code earn <strong>up to 200 Coins</strong> (full
+                    200 Coins on ₹200+) when their 1st order completes, and you earn{' '}
+                    <strong>+50 Coins</strong>!
+                  </p>
+                </div>
+
+                {(loyalty.referralCode || user.referralCode) && (
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    <code className="px-3 py-1.5 rounded-lg bg-zinc-100 border border-zinc-200 font-mono text-xs sm:text-sm font-bold text-zinc-950 tracking-wider">
+                      {loyalty.referralCode || user.referralCode}
+                    </code>
+                    <button
+                      type="button"
+                      onClick={() => void handleCopyInvite('code')}
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-zinc-200 bg-white hover:bg-zinc-50 text-xs font-semibold text-zinc-800"
+                    >
+                      {copiedInvite === 'code' ? (
+                        <Check className="w-3.5 h-3.5 text-emerald-600" />
+                      ) : (
+                        <Copy className="w-3.5 h-3.5" />
+                      )}
+                      <span>{copiedInvite === 'code' ? 'Copied' : 'Copy Code'}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void handleCopyInvite('link')}
+                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold"
+                    >
+                      {copiedInvite === 'link' ? (
+                        <Check className="w-3.5 h-3.5" />
+                      ) : (
+                        <Share2 className="w-3.5 h-3.5" />
+                      )}
+                      <span>{copiedInvite === 'link' ? 'Invite Copied!' : 'Send Invite Link'}</span>
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              {loyalty.receivedReferral && (
+                <div className="p-2.5 rounded-lg bg-emerald-50/70 border border-emerald-200 text-xs text-emerald-900">
+                  Joined via invite code <strong>{loyalty.receivedReferral.codeUsed}</strong> (from{' '}
+                  {loyalty.receivedReferral.referrerName}) · Status:{' '}
+                  <strong className="font-bold">{loyalty.receivedReferral.status}</strong>
+                  {loyalty.receivedReferral.status === 'Awarded'
+                    ? ` (+${loyalty.receivedReferral.refereeBonusCoins} Coins credited!)`
+                    : ' — complete your 1st ₹200+ order to unlock +200 Coins'}
+                </div>
+              )}
+
+              {loyalty.invitedReferrals.length > 0 && (
+                <div className="border-t border-zinc-100 pt-2.5">
+                  <p className="text-[11px] font-semibold text-zinc-500 uppercase tracking-wide mb-1.5">
+                    Friends You Invited ({loyalty.invitedReferrals.length})
+                  </p>
+                  <ul className="divide-y divide-zinc-100 text-xs">
+                    {loyalty.invitedReferrals.map((ref) => (
+                      <li
+                        key={ref.id}
+                        className="py-1.5 flex items-center justify-between gap-2"
+                      >
+                        <span className="font-medium text-zinc-800">{ref.refereeName}</span>
+                        <div className="flex items-center gap-2 tabular-nums">
+                          <span
+                            className={`px-2 py-0.5 rounded text-[10px] font-bold ${
+                              ref.status === 'Awarded'
+                                ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                                : 'bg-zinc-100 text-zinc-600'
+                            }`}
+                          >
+                            {ref.status}
+                          </span>
+                          <span className="font-bold text-emerald-700">
+                            {ref.status === 'Awarded' ? `+${ref.referrerBonusCoins} Coins` : 'Pending 1st order'}
+                          </span>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </div>
+
             <div>
               <h2 className="font-headline text-sm font-bold text-zinc-950 mb-2.5">
                 Redeem Local Vouchers
@@ -1591,6 +1712,11 @@ export function CustomerDashboard({
         }}
         coinsApplied={coinsApplied}
         onChangeCoinsInput={setCoinsToUseInput}
+        hasEligibleFirstOrder={loyalty?.hasEligibleFirstOrder ?? false}
+        userReferralCode={loyalty?.referralCode ?? user.referralCode ?? null}
+        receivedReferral={loyalty?.receivedReferral ?? null}
+        checkoutReferralCode={checkoutReferralCode}
+        onChangeCheckoutReferralCode={setCheckoutReferralCode}
         paymentMethod={paymentMethod}
         onChangePaymentMethod={setPaymentMethod}
         upiId={upiId}

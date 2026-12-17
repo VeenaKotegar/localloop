@@ -210,9 +210,15 @@ Open **http://localhost:3000** (or **http://localhost:5173** in dev mode). Do no
 | Orders, Phone & Prediction | `POST /api/orders/checkout`, `POST /api/orders/phone-order`, `POST /api/orders/callbacks`, `GET /api/orders/callbacks/mine`, `PATCH /api/orders/callbacks/:id`, `GET /api/orders/customer`, `GET /api/orders/retailer`, `GET /api/orders/prediction`, `PATCH /api/orders/:id/status` | Customer / Retailer |
 | Subscriptions & Billing | `GET /api/subscriptions/plans`, `GET /api/subscriptions/mine`, `POST /api/subscriptions/{checkout,cancel-renewal,renew}`, `GET /api/retailer/billing/{summary,ledger,statements}`, `POST /api/retailer/billing/statements/generate`, `POST /api/retailer/billing/refund/:orderId` | Public / Retailer |
 | Find It For Me | `GET /api/requests`, `POST /api/requests`, `POST /api/requests/:id/replies`, `POST /api/requests/:id/select-reply/:replyId` | Customer / Retailer |
-| Loyalty Coins | `GET /api/loyalty`, `POST /api/loyalty/redeem` | Customer |
+| Loyalty Coins & Referrals | `GET /api/loyalty`, `POST /api/loyalty/redeem`, `GET /api/loyalty/referral/validate` | Public / Customer |
 | Feedback | `GET /api/feedback`, `POST /api/feedback` | Customer & Retailer |
 | Chatbot | `POST /api/chatbot/message` (`{ message, region? }`) | Public / Optional JWT |
+
+### Invite & Referral Codes (`Up to 200 Coins on 1st Order`)
+
+- Every registered customer receives a unique uppercase `LOOP-...` invite code (seeded demo accounts: Karthik `LOOP-KARTHIK`, Meenakshi `LOOP-MEENA`) and shareable `/?invite=LOOP-...` link in the **Coins** tab.
+- New shoppers can apply an invite code during **Customer Sign Up** (`?invite=` auto-fill or manual input) or inside the **1st-Order Checkout Drawer** (`Apply`).
+- When the invited customer's **1st order** completes (`Completed`), they earn up to **`200 Bonus Coins`** (`200` on orders `>= ₹200`, or `FLOOR(total)` below `₹200`) stacked on top of standard `FLOOR(total / 50)` Loyalty Coins, and the inviter earns **`+50 Bonus Coins`**. Cancelling or rejecting before completion reverts the referral to `Registered` so the shopper can retry on their next 1st-order checkout.
 
 ---
 
@@ -238,7 +244,7 @@ npm run typecheck
 # Backend unit tests (pricing.util.spec.ts, password.util.spec.ts, orders.logic.spec.ts)
 npm test
 
-# PostgreSQL E2E tests (runs against embedded PGlite + 001 & 004 migrations)
+# PostgreSQL E2E tests (runs against embedded PGlite + 001, 004 & 006 migrations)
 npm run test:e2e
 
 # Production builds (backend + frontend)

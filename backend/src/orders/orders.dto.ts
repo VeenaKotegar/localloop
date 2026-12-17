@@ -59,6 +59,10 @@ export class CheckoutDto {
   @IsOptional()
   @IsString()
   idempotencyKey?: string;
+
+  @IsOptional()
+  @IsString()
+  referralCode?: string;
 }
 
 export class UpdateOrderStatusDto {

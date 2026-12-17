@@ -1,7 +1,9 @@
+import { useState } from 'react';
 import {
   Banknote,
   Coins,
   CreditCard,
+  Gift,
   Minus,
   Plus,
   ShoppingBag,
@@ -9,7 +11,14 @@ import {
   Wallet,
   X,
 } from 'lucide-react';
-import type { CartSummary, OrderMode, PaymentMethod } from '../types';
+import { api, ApiError } from '../api/client';
+import type {
+  CartSummary,
+  OrderMode,
+  PaymentMethod,
+  ReceivedReferralView,
+  ReferralValidationView,
+} from '../types';
 
 const PAYMENT_METHODS: readonly PaymentMethod[] = [
   'UPI',
@@ -34,6 +43,11 @@ interface CustomerCartDrawerProps {
   onToggleUseCoins: (checked: boolean) => void;
   coinsApplied: number;
   onChangeCoinsInput: (val: number) => void;
+  hasEligibleFirstOrder: boolean;
+  userReferralCode: string | null;
+  receivedReferral: ReceivedReferralView | null;
+  checkoutReferralCode: string;
+  onChangeCheckoutReferralCode: (val: string) => void;
   paymentMethod: PaymentMethod;
   onChangePaymentMethod: (pm: PaymentMethod) => void;
   upiId: string;
@@ -67,6 +81,11 @@ export function CustomerCartDrawer({
   onToggleUseCoins,
   coinsApplied,
   onChangeCoinsInput,
+  hasEligibleFirstOrder,
+  userReferralCode,
+  receivedReferral,
+  checkoutReferralCode,
+  onChangeCheckoutReferralCode,
   paymentMethod,
   onChangePaymentMethod,
   upiId,
@@ -83,7 +102,54 @@ export function CustomerCartDrawer({
   placingOrder,
   onPlaceOrder,
 }: CustomerCartDrawerProps) {
+  const [referralCheck, setReferralCheck] = useState<ReferralValidationView | null>(null);
+  const [checkingCode, setCheckingCode] = useState(false);
+
   if (!open) return null;
+
+  const estimatedInviteCoins =
+    netPayable >= 200 ? 200 : Math.max(0, Math.floor(netPayable));
+  const hasLinkedInvite = Boolean(
+    receivedReferral && receivedReferral.status === 'Registered',
+  );
+  const hasAppliedInvite =
+    hasLinkedInvite || (referralCheck?.valid && checkoutReferralCode.trim().length > 0);
+
+  async function handleCheckInvite() {
+    const clean = checkoutReferralCode.trim().toUpperCase();
+    if (!clean) {
+      setReferralCheck(null);
+      return;
+    }
+    if (userReferralCode && clean === userReferralCode.toUpperCase()) {
+      setReferralCheck({
+        valid: false,
+        code: clean,
+        referrerName: null,
+        maxBonusCoins: 200,
+        message: 'You cannot apply your own invite code',
+      });
+      return;
+    }
+    setCheckingCode(true);
+    try {
+      const res = await api.validateReferralCode(clean);
+      setReferralCheck(res);
+      if (res.valid) {
+        onChangeCheckoutReferralCode(res.code);
+      }
+    } catch (err) {
+      setReferralCheck({
+        valid: false,
+        code: clean,
+        referrerName: null,
+        maxBonusCoins: 200,
+        message: err instanceof ApiError ? err.message : 'Unable to check invite code',
+      });
+    } finally {
+      setCheckingCode(false);
+    }
+  }
 
   return (
     <div
@@ -234,6 +300,64 @@ export function CustomerCartDrawer({
                 )}
               </div>
 
+              {/* 1st-Order Invite Code Bonus (Up to 200 Coins) */}
+              {hasEligibleFirstOrder && (
+                <div className="rounded-xl bg-emerald-50/70 border border-emerald-200 p-3 space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-900">
+                      <Gift className="w-3.5 h-3.5 text-emerald-600" />
+                      <span>1st-Order Invite Bonus</span>
+                    </span>
+                    <span className="px-2 py-0.5 rounded bg-emerald-600 text-white text-[10px] font-bold tabular-nums">
+                      Up to 200 Coins
+                    </span>
+                  </div>
+
+                  {hasLinkedInvite && receivedReferral ? (
+                    <p className="text-[11px] font-semibold text-emerald-800">
+                      Invite <code className="font-bold">{receivedReferral.codeUsed}</code> (from{' '}
+                      {receivedReferral.referrerName}) linked — earn{' '}
+                      <strong>+{estimatedInviteCoins} Coins</strong> on completion!
+                      {netPayable < 200 ? ' (Orders ₹200+ get full 200 Coins)' : ''}
+                    </p>
+                  ) : (
+                    <div className="space-y-1.5">
+                      <div className="flex gap-1.5">
+                        <input
+                          value={checkoutReferralCode}
+                          onChange={(e) => {
+                            onChangeCheckoutReferralCode(e.target.value.toUpperCase());
+                            setReferralCheck(null);
+                          }}
+                          placeholder="Enter friend's invite code (e.g. LOOP-KARTHIK)"
+                          maxLength={32}
+                          className="flex-1 px-2.5 py-1.5 rounded-lg border border-emerald-200 bg-white text-xs font-mono uppercase focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                        />
+                        <button
+                          type="button"
+                          disabled={checkingCode || !checkoutReferralCode.trim()}
+                          onClick={() => void handleCheckInvite()}
+                          className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold disabled:opacity-50"
+                        >
+                          {checkingCode ? '...' : 'Apply'}
+                        </button>
+                      </div>
+                      {referralCheck && (
+                        <p
+                          className={`text-[11px] font-medium ${
+                            referralCheck.valid ? 'text-emerald-800' : 'text-rose-600'
+                          }`}
+                        >
+                          {referralCheck.valid
+                            ? `Applied ${referralCheck.code} — +${estimatedInviteCoins} Coins on 1st Completed order!`
+                            : referralCheck.message}
+                        </p>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
+
               {/* Loyalty Coins Redemption */}
               {availableCoins > 0 && (
                 <div className="rounded-xl bg-amber-50/70 border border-amber-200/80 p-3 space-y-2">
@@ -383,6 +507,9 @@ export function CustomerCartDrawer({
                       netPayable >= 15000 ? ' (+100 Bonus!)' : ''
                     }`
                   : 'Spend ₹50+ to earn Loyalty Coins (₹50 = 1 Coin)'}
+                {hasAppliedInvite && estimatedInviteCoins > 0
+                  ? ` + ${estimatedInviteCoins} Invite Bonus!`
+                  : ''}
               </p>
             </div>
 

@@ -27,6 +27,7 @@ Compatible with **Ralph Loop for Antigravity** (`PRD.md` task loop) and **GSD** 
 - [x] **Neighbourhood Group Deals**: `GroupDealsModule` using PostgreSQL `FOR UPDATE` locks on join/leave/auto-expiry, transitioning to `Successful` at `min_qty` and unlocking discounted checkout (`order_source = 'GROUP_DEAL'`).
 - [x] **Phone-Call Ordering & Callbacks**: `CallStoreModal` (`tel:` + clipboard + `POST /api/orders/callbacks`), retailer callback status workflow (`GET /api/orders/callbacks/mine`, `PATCH /api/orders/callbacks/:id`), and atomic `POST /api/orders/phone-order` (`order_source = 'PHONE'`).
 - [x] **Simulated Delivery Billing Ledger & Subscription Plans (Monthly & Annual)**: `BillingModule` (`ORDER_CREDIT`, `COMMISSION_DEBIT` on Delivery orders, `REFUND_REVERSAL`, payout statements) and `SubscriptionsModule` (Free / Standard / Premium × Monthly & 12-Month Annual with server-enforced promotion/deal slot limits), clearly labelled *Simulated Billing (Demo Mode)* / *Simulated Settlement Ledger (Demo Mode)*.
+- [x] **Customer Invite & Referral Codes (`200 Coins on 1st Order`)**: Personal uppercase `LOOP-...` codes & `/?invite=` share links, public `GET /api/loyalty/referral/validate`, Sign Up (`AuthModal`) & 1st-Order Checkout (`CustomerCartDrawer`) attribution, atomic `FOR UPDATE` payout (`MIN(200, FLOOR(total))` up to `200` bonus coins for new user + `50` inviter coins on 1st `Completed` order), cancel/reject unlock back to `Registered`, and Coins tab Send Invite sharing card (`customer_referrals` + `006`/`007` RLS).
 
 ---
 

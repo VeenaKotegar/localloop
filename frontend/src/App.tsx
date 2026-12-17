@@ -12,6 +12,10 @@ export function App() {
   const [initializing, setInitializing] = useState(true);
   const [cartRefreshToken, setCartRefreshToken] = useState(0);
   const [openCartSignal, setOpenCartSignal] = useState(0);
+  const [initialInviteCode] = useState<string>(() => {
+    const params = new URLSearchParams(window.location.search);
+    return (params.get('invite') || params.get('ref') || '').trim().toUpperCase();
+  });
 
   const loadSummary = useCallback(async () => {
     try {
@@ -75,6 +79,7 @@ export function App() {
       <>
         <LandingPage
           summary={summary}
+          initialInviteCode={initialInviteCode || undefined}
           onAuthenticated={handleAuthenticated}
           onDemoReset={handleDemoReset}
         />

@@ -1,13 +1,15 @@
 import {
+  BadRequestException,
   ConflictException,
   Injectable,
   NotFoundException,
   UnauthorizedException,
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
+import { randomBytes } from 'node:crypto';
 import { DatabaseService } from '../database/database.service';
 import { hashPin, verifyPin } from '../common/password.util';
-import type { AuthUser, Region, UserRole } from '../common/types';
+import type { AuthUser, DbRunner, Region, UserRole } from '../common/types';
 import { LoginDto, RegisterCustomerDto, RegisterRetailerDto } from './auth.dto';
 
 interface ProfileRow extends Record<string, unknown> {
@@ -18,6 +20,7 @@ interface ProfileRow extends Record<string, unknown> {
   pincode: string;
   locality: string;
   region: Region;
+  referral_code: string | null;
   pin_hash: string;
   store_id: string | null;
   store_name: string | null;
@@ -44,6 +47,7 @@ export class AuthService {
       pincode: row.pincode,
       locality: row.locality,
       region: row.region ?? 'Bangalore City',
+      referralCode: row.referral_code ?? undefined,
       storeId: row.store_id ?? undefined,
       storeName: row.store_name ?? undefined,
     };
@@ -53,6 +57,30 @@ export class AuthService {
     const user = this.toAuthUser(row);
     const accessToken = await this.jwtService.signAsync(user);
     return { accessToken, user };
+  }
+
+  private async generateCustomerReferralCode(
+    runner: DbRunner,
+    rawName: string,
+  ): Promise<string> {
+    const prefix =
+      rawName
+        .toUpperCase()
+        .replace(/[^A-Z]/g, '')
+        .slice(0, 6) || 'USER';
+
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      const suffix = randomBytes(2).toString('hex').toUpperCase();
+      const candidate = `LOOP-${prefix}-${suffix}`;
+      const exists = await runner.query<{ id: string }>(
+        'SELECT id FROM profiles WHERE UPPER(referral_code) = $1 LIMIT 1',
+        [candidate],
+      );
+      if (exists.rowCount === 0) {
+        return candidate;
+      }
+    }
+    return `LOOP-${randomBytes(4).toString('hex').toUpperCase()}`;
   }
 
   async registerCustomer(dto: RegisterCustomerDto): Promise<AuthResponse> {
@@ -66,14 +94,56 @@ export class AuthService {
 
     const pinHash = hashPin(dto.pin);
     const region: Region = dto.region ?? 'Bangalore City';
-    const inserted = await this.db.query<ProfileRow>(
-      `INSERT INTO profiles (role, name, phone, pincode, locality, region, pin_hash)
-       VALUES ('customer', $1, $2, $3, $4, $5, $6)
-       RETURNING id, role, name, phone, pincode, locality, region, pin_hash, NULL::text AS store_id, NULL::text AS store_name`,
-      [dto.name.trim(), dto.phone, dto.pincode, dto.locality.trim(), region, pinHash],
-    );
+    const inviteCode = dto.referralCode?.trim().toUpperCase() ?? '';
 
-    return this.signResponse(inserted.rows[0]);
+    const row = await this.db.transaction(async (tx) => {
+      let referrer: { id: string; referral_code: string } | null = null;
+      if (inviteCode.length > 0) {
+        const refRes = await tx.query<{
+          id: string;
+          role: UserRole;
+          referral_code: string | null;
+        }>(
+          'SELECT id, role, referral_code FROM profiles WHERE UPPER(referral_code) = $1',
+          [inviteCode],
+        );
+        const found = refRes.rows[0];
+        if (!found || found.role !== 'customer' || !found.referral_code) {
+          throw new BadRequestException('Invalid invite or referral code');
+        }
+        referrer = { id: found.id, referral_code: found.referral_code };
+      }
+
+      const personalCode = await this.generateCustomerReferralCode(tx, dto.name);
+      const inserted = await tx.query<ProfileRow>(
+        `INSERT INTO profiles (role, name, phone, pincode, locality, region, referral_code, pin_hash)
+         VALUES ('customer', $1, $2, $3, $4, $5, $6, $7)
+         RETURNING id, role, name, phone, pincode, locality, region, referral_code, pin_hash,
+                   NULL::text AS store_id, NULL::text AS store_name`,
+        [
+          dto.name.trim(),
+          dto.phone,
+          dto.pincode,
+          dto.locality.trim(),
+          region,
+          personalCode,
+          pinHash,
+        ],
+      );
+      const createdProfile = inserted.rows[0];
+
+      if (referrer) {
+        await tx.query(
+          `INSERT INTO customer_referrals (referrer_id, referee_id, code_used, status)
+           VALUES ($1, $2, $3, 'Registered')`,
+          [referrer.id, createdProfile.id, referrer.referral_code],
+        );
+      }
+
+      return createdProfile;
+    });
+
+    return this.signResponse(row);
   }
 
   async registerRetailer(dto: RegisterRetailerDto): Promise<AuthResponse> {
@@ -97,11 +167,12 @@ export class AuthService {
         pincode: string;
         locality: string;
         region: Region;
+        referral_code: string | null;
         pin_hash: string;
       }>(
         `INSERT INTO profiles (role, name, phone, pincode, locality, region, pin_hash)
          VALUES ('retailer', $1, $2, $3, $4, $5, $6)
-         RETURNING id, role, name, phone, pincode, locality, region, pin_hash`,
+         RETURNING id, role, name, phone, pincode, locality, region, referral_code, pin_hash`,
         [dto.name.trim(), dto.phone, dto.pincode, dto.locality.trim(), region, pinHash],
       );
       const profile = profileRes.rows[0];
@@ -136,7 +207,7 @@ export class AuthService {
 
   async login(dto: LoginDto): Promise<AuthResponse> {
     const res = await this.db.query<ProfileRow>(
-      `SELECT p.id, p.role, p.name, p.phone, p.pincode, p.locality, p.region, p.pin_hash,
+      `SELECT p.id, p.role, p.name, p.phone, p.pincode, p.locality, p.region, p.referral_code, p.pin_hash,
               s.id::text AS store_id, s.name AS store_name
        FROM profiles p
        LEFT JOIN stores s ON s.owner_id = p.id
@@ -157,7 +228,7 @@ export class AuthService {
 
   async demoLogin(role: UserRole): Promise<AuthResponse> {
     const res = await this.db.query<ProfileRow>(
-      `SELECT p.id, p.role, p.name, p.phone, p.pincode, p.locality, p.region, p.pin_hash,
+      `SELECT p.id, p.role, p.name, p.phone, p.pincode, p.locality, p.region, p.referral_code, p.pin_hash,
               s.id::text AS store_id, s.name AS store_name
        FROM profiles p
        LEFT JOIN stores s ON s.owner_id = p.id
@@ -175,7 +246,7 @@ export class AuthService {
 
   async getProfile(userId: string): Promise<AuthUser> {
     const res = await this.db.query<ProfileRow>(
-      `SELECT p.id, p.role, p.name, p.phone, p.pincode, p.locality, p.region, p.pin_hash,
+      `SELECT p.id, p.role, p.name, p.phone, p.pincode, p.locality, p.region, p.referral_code, p.pin_hash,
               s.id::text AS store_id, s.name AS store_name
        FROM profiles p
        LEFT JOIN stores s ON s.owner_id = p.id

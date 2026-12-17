@@ -1,17 +1,10 @@
 # GSD Session State
 
-- **Active Milestone**: Phase 3 — Live Desktop Chrome Walkthrough & Deployment Sign-Off
-- **Last Completed**: Phase 4 — v3 Marketplace Extensions Pack (all 10 extension modules implemented, migrations `004` + `005` applied to live Supabase `sxeedtcfgpsrzvtzdowg`, advisor warnings cleaned, verified locally + against live Supabase).
+- **Active Milestone**: Phase 3 — Live Desktop Chrome Walkthrough & Deployment Sign-Off (`REQ-11`, `REQ-12` pending interactive browser/live deploy host checks)
+- **Last Completed**: Phase 5 — Customer Invite & Referral Code (`200 Coins on 1st Order`, `REQ-23`–`REQ-25`) — schema/RLS (`006`/`007`) applied to live Supabase, backend & frontend implemented across Waves 1–3, all unit/E2E/typecheck/build checks and live Supabase smoke verification passing.
 - **Installed Agent/Plugin Workflow**:
   - Antigravity global workflow plugins (`~/.gemini/config/plugins/`): `gsd`, `multi-model-routing`, `ralph-loop`, `coderabbit`
   - Repository rules: `AGENTS.md` | Ralph Loop backlog: `PRD.md`
-- **Verified Checks**:
-  - `npm run typecheck`: PASS (`backend` + `frontend`)
-  - `npm test`: PASS (`3/3` suites, `5/5` tests)
-  - `npm run test:e2e`: PASS (`test/app.e2e-spec.ts`)
-  - `npm run build`: PASS (`nest build` + `tsc -b && vite build`)
-  - Live Supabase HTTP smoke tests: `/api/health`, `/api/locations`, `/api/products/compare`, `/api/products/reverse-search`, `/api/saved`, `/api/brands/mine`, `/api/promotions/eligible`, `/api/group-deals`, `/api/subscriptions/mine`, `/api/retailer/billing/summary`, `/api/orders/callbacks/mine`, and `/` SPA HTML (`200`).
-- **Open Blockers**:
-  - Chrome DevTools MCP could not attach (`C:\Users\Vishesh\AppData\Local\Google\Chrome\User Data\DevToolsActivePort` absent).
+  - Phase 5 Record: `.planning/phases/05-referral-coins/CONTEXT.md` · `.planning/phases/05-referral-coins/01-PLAN.md` · `.planning/phases/05-referral-coins/SUMMARY.md`
 - **Next Step**:
-  - Optionally launch Chrome with remote debugging to complete `REQ-11`, verify Render + Vercel (`REQ-12`), and run `coderabbit review --agent`.
+  - Complete Phase 3 verification items (`PRD.md`: Chrome DevTools UI walkthrough once `DevToolsActivePort` is available, Render + Vercel live URL smoke check, and optional CodeRabbit review pass).

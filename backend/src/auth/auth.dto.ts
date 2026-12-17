@@ -4,6 +4,7 @@ import {
   IsString,
   Length,
   Matches,
+  MaxLength,
   MinLength,
 } from 'class-validator';
 import type { Region, StoreCategory, UserRole } from '../common/types';
@@ -43,6 +44,11 @@ export class RegisterCustomerDto {
   @IsString()
   @Length(4, 12)
   pin!: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(32)
+  referralCode?: string;
 }
 
 export class RegisterRetailerDto {

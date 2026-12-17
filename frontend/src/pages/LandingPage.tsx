@@ -16,19 +16,23 @@ import type { AuthResponse, MarketplaceSummary, UserRole } from '../types';
 
 interface LandingPageProps {
   summary: MarketplaceSummary | null;
+  initialInviteCode?: string;
   onAuthenticated: (auth: AuthResponse) => void;
   onDemoReset: () => Promise<void>;
 }
 
 export function LandingPage({
   summary,
+  initialInviteCode,
   onAuthenticated,
   onDemoReset,
 }: LandingPageProps) {
   const [authDialog, setAuthDialog] = useState<{
     role: UserRole;
     mode: 'login' | 'register';
-  } | null>(null);
+  } | null>(() =>
+    initialInviteCode ? { role: 'customer', mode: 'register' } : null,
+  );
   const [busyAction, setBusyAction] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -289,6 +293,7 @@ export function LandingPage({
         <AuthModal
           initialRole={authDialog.role}
           initialMode={authDialog.mode}
+          initialInviteCode={initialInviteCode}
           onClose={() => setAuthDialog(null)}
           onSuccess={(auth) => {
             setAuthDialog(null);

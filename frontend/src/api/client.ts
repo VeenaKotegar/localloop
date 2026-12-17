@@ -24,6 +24,7 @@ import type {
   ProductComparisonView,
   PromotionCampaign,
   RedeemResult,
+  ReferralValidationView,
   Region,
   RetailerInventoryOverview,
   RetailerOrdersSummary,
@@ -155,6 +156,7 @@ export const api = {
     locality: string;
     region?: Region;
     pin: string;
+    referralCode?: string;
   }) =>
     requestJson<AuthResponse>('/api/auth/register/customer', {
       method: 'POST',
@@ -334,6 +336,7 @@ export const api = {
     coinsToUse?: number;
     address?: string;
     idempotencyKey: string;
+    referralCode?: string;
   }) =>
     requestJson<Order[]>('/api/orders/checkout', {
       method: 'POST',
@@ -379,6 +382,10 @@ export const api = {
     ),
 
   getLoyalty: () => requestJson<LoyaltyPassport>('/api/loyalty'),
+  validateReferralCode: (code: string) =>
+    requestJson<ReferralValidationView>(
+      `/api/loyalty/referral/validate?code=${encodeURIComponent(code.trim())}`,
+    ),
   redeemReward: (rewardId: string) =>
     requestJson<RedeemResult>('/api/loyalty/redeem', {
       method: 'POST',
