@@ -796,13 +796,13 @@ export class SeedService implements OnModuleInit {
         [meenakshiId, order6Res.rows[0].id],
       );
 
-      // Loyalty rewards catalog (1 Loyalty Coin = ₹1)
+      // Loyalty rewards catalog (10 Loyalty Coins = ₹1)
       await tx.query(
         `INSERT INTO loyalty_rewards (title, description, points_cost, discount_value)
          VALUES
-           ('₹25 Neighbourhood Voucher', 'Redeem 25 Loyalty Coins for ₹25 off at any Bangalore City or Rural shop (1 Coin = ₹1)', 25, 25),
-           ('₹60 Local Delivery Pass', 'Redeem 60 Loyalty Coins for ₹60 delivery fee waiver across Bengaluru', 60, 60),
-           ('₹100 Artisan Basket Credit', 'Redeem 100 Loyalty Coins for ₹100 towards groceries, spices, or handloom goods', 100, 100)`,
+           ('₹10 Neighbourhood Voucher', 'Redeem 100 Loyalty Coins for ₹10 off at any Bangalore City or Rural shop (10 Coins = ₹1)', 100, 10),
+           ('₹25 Local Delivery Pass', 'Redeem 250 Loyalty Coins for ₹25 delivery fee waiver across Bengaluru (10 Coins = ₹1)', 250, 25),
+           ('₹50 Artisan Basket Credit', 'Redeem 500 Loyalty Coins for ₹50 towards groceries, spices, or handloom goods (10 Coins = ₹1)', 500, 50)`,
       );
 
       // Sample FIND IT FOR ME request + retailer quote

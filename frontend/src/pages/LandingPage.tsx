@@ -12,6 +12,7 @@ import {
 import { BrandFooter, BrandHeader } from '../components/BrandHeader';
 import { AuthModal } from '../components/AuthModal';
 import { api, ApiError } from '../api/client';
+import { useI18n } from '../i18n';
 import type { AuthResponse, MarketplaceSummary, UserRole } from '../types';
 
 interface LandingPageProps {
@@ -27,6 +28,7 @@ export function LandingPage({
   onAuthenticated,
   onDemoReset,
 }: LandingPageProps) {
+  const { t, tf } = useI18n();
   const [authDialog, setAuthDialog] = useState<{
     role: UserRole;
     mode: 'login' | 'register';
@@ -54,7 +56,7 @@ export function LandingPage({
     setNotice(null);
     try {
       await onDemoReset();
-      setNotice('Demo database restored to fresh sample stores, products, and orders.');
+      setNotice(t.landing.resetNotice);
     } catch (err) {
       setNotice(err instanceof ApiError ? err.message : 'Reset failed');
     } finally {
@@ -80,10 +82,10 @@ export function LandingPage({
             <span>{locality}</span>
             <span className="text-outline-variant">•</span>
             <span className="text-on-surface font-semibold tabular-nums">
-              {shopsLive} Local Shops ({cityShops} City • {ruralShops} Rural)
+              {tf(t.landing.shopsSummary, { total: shopsLive, city: cityShops, rural: ruralShops })}
             </span>
             <span className="text-outline-variant">•</span>
-            <span className="tabular-nums">{itemsLive} Items Ready</span>
+            <span className="tabular-nums">{tf(t.landing.itemsReady, { count: itemsLive })}</span>
           </div>
         }
         rightSlot={
@@ -96,7 +98,7 @@ export function LandingPage({
             <RefreshCw
               className={`w-3.5 h-3.5 ${busyAction === 'reset' ? 'animate-spin' : ''}`}
             />
-            <span>Reset Demo Data</span>
+            <span>{t.common.resetDemo}</span>
           </button>
         }
       />
@@ -112,15 +114,14 @@ export function LandingPage({
         <section className="text-center max-w-3xl mx-auto mb-10 md:mb-12">
           <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-secondary-container/80 border border-secondary-fixed-dim text-on-secondary-fixed-variant text-xs font-semibold mb-5">
             <span className="w-2 h-2 rounded-full bg-tertiary-container" />
-            <span>Bangalore City &amp; Bengaluru Rural • Grocery • Pharma • Hardware • Clothing • Electronics</span>
+            <span>{t.landing.heroBadge}</span>
           </div>
           <h1 className="font-headline text-4xl sm:text-5xl lg:text-[3.25rem] font-extrabold text-on-surface tracking-tight leading-[1.12] mb-4">
-            Your Neighbourhood,{' '}
-            <span className="text-primary-container">Just a Tap Away!</span>
+            {t.landing.heroTitleLead}{' '}
+            <span className="text-primary-container">{t.landing.heroTitleHighlight}</span>
           </h1>
           <p className="text-base sm:text-lg text-on-surface-variant leading-relaxed max-w-2xl mx-auto">
-            Discover real-time shelf stock from trusted corner stores, pharmacies,
-            hardware shops, and boutiques within walking distance.
+            {t.landing.heroSubtitle}
           </p>
         </section>
 
@@ -134,28 +135,27 @@ export function LandingPage({
                   <ShoppingBasket className="w-6 h-6" />
                 </div>
                 <span className="px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-xs font-semibold text-emerald-700">
-                  Slim Quick-Commerce UI
+                  {t.landing.customerBadge}
                 </span>
               </div>
               <h2 className="font-headline text-2xl font-bold text-on-surface mb-2">
-                I&apos;m a Customer
+                {t.landing.customerTitle}
               </h2>
               <p className="text-sm text-on-surface-variant mb-5">
-                Shop fresh groceries, daily essentials, and local finds with instant counter
-                pickup or neighbourhood delivery.
+                {t.landing.customerSubtitle}
               </p>
               <ul className="space-y-2.5 text-sm text-on-surface mb-7">
                 <li className="flex items-center gap-2.5">
                   <CheckCircle2 className="w-4 h-4 text-secondary-deep shrink-0" />
-                  <span>Filter Bangalore City &amp; Bengaluru Rural real-time shelves</span>
+                  <span>{t.landing.customerBullet1}</span>
                 </li>
                 <li className="flex items-center gap-2.5">
                   <CheckCircle2 className="w-4 h-4 text-secondary-deep shrink-0" />
-                  <span>Pay via Credit Card, Debit Card, UPI, or Cash on Delivery</span>
+                  <span>{t.landing.customerBullet2}</span>
                 </li>
                 <li className="flex items-center gap-2.5">
                   <CheckCircle2 className="w-4 h-4 text-secondary-deep shrink-0" />
-                  <span>Earn Loyalty Coins (₹50 = 1 Coin = ₹1; ₹15,000+ gives +100 Bonus)</span>
+                  <span>{t.landing.customerBullet3}</span>
                 </li>
               </ul>
             </div>
@@ -168,7 +168,7 @@ export function LandingPage({
                 className="flex-1 py-3 px-4 rounded-xl bg-primary-container hover:bg-primary text-on-primary font-headline font-bold text-sm flex items-center justify-center gap-2 transition-colors disabled:opacity-60"
               >
                 <span>
-                  {busyAction === 'customer' ? 'Signing in...' : 'Demo Customer Login'}
+                  {busyAction === 'customer' ? t.landing.signingIn : t.landing.demoCustomerLogin}
                 </span>
                 <ArrowRight className="w-4 h-4" />
               </button>
@@ -177,7 +177,7 @@ export function LandingPage({
                 onClick={() => setAuthDialog({ role: 'customer', mode: 'login' })}
                 className="py-3 px-4 rounded-xl border border-outline-variant bg-surface-container-lowest hover:bg-surface-container text-on-surface font-semibold text-sm transition-colors"
               >
-                Register / Sign In
+                {t.landing.registerSignIn}
               </button>
             </div>
           </div>
@@ -190,28 +190,27 @@ export function LandingPage({
                   <Store className="w-6 h-6" />
                 </div>
                 <span className="px-3 py-1 rounded-full bg-tertiary-fixed/70 border border-tertiary-fixed-dim text-xs font-semibold text-tertiary">
-                  For Local Merchants
+                  {t.landing.retailerBadge}
                 </span>
               </div>
               <h2 className="font-headline text-2xl font-bold text-on-surface mb-2">
-                I&apos;m a Shop Owner
+                {t.landing.retailerTitle}
               </h2>
               <p className="text-sm text-on-surface-variant mb-5">
-                Bring your neighbourhood store online in minutes with clear, plain-language
-                tools built for busy shopkeepers.
+                {t.landing.retailerSubtitle}
               </p>
               <ul className="space-y-2.5 text-sm text-on-surface mb-7">
                 <li className="flex items-center gap-2.5">
                   <CheckCircle2 className="w-4 h-4 text-tertiary-container shrink-0" />
-                  <span>Order Prediction for Next Month &amp; SKU restock planner</span>
+                  <span>{t.landing.retailerBullet1}</span>
                 </li>
                 <li className="flex items-center gap-2.5">
                   <CheckCircle2 className="w-4 h-4 text-tertiary-container shrink-0" />
-                  <span>Built-in pricing margin calculator for ₹ profits</span>
+                  <span>{t.landing.retailerBullet2}</span>
                 </li>
                 <li className="flex items-center gap-2.5">
                   <CheckCircle2 className="w-4 h-4 text-tertiary-container shrink-0" />
-                  <span>Customer &amp; Retailer feedback channel + AI store assistant</span>
+                  <span>{t.landing.retailerBullet3}</span>
                 </li>
               </ul>
             </div>
@@ -225,8 +224,8 @@ export function LandingPage({
               >
                 <span>
                   {busyAction === 'retailer'
-                    ? 'Signing in...'
-                    : 'Demo Retailer Login (Nandi Provisions)'}
+                    ? t.landing.signingIn
+                    : t.landing.demoRetailerLogin}
                 </span>
               </button>
               <button
@@ -234,7 +233,7 @@ export function LandingPage({
                 onClick={() => setAuthDialog({ role: 'retailer', mode: 'register' })}
                 className="py-3 px-4 rounded-xl border border-outline-variant bg-surface-container-lowest hover:bg-surface-container text-on-surface font-semibold text-sm transition-colors"
               >
-                Register Shop
+                {t.landing.registerShop}
               </button>
             </div>
           </div>
@@ -248,10 +247,10 @@ export function LandingPage({
             </div>
             <div>
               <p className="font-headline font-bold text-sm text-on-surface">
-                1. Discover Local Stock
+                {t.landing.step1Title}
               </p>
               <p className="text-xs text-on-surface-variant">
-                Search real-time shelves nearby
+                {t.landing.step1Desc}
               </p>
             </div>
           </div>
@@ -262,10 +261,10 @@ export function LandingPage({
             </div>
             <div>
               <p className="font-headline font-bold text-sm text-on-surface">
-                2. Reserve &amp; Order
+                {t.landing.step2Title}
               </p>
               <p className="text-xs text-on-surface-variant">
-                Split cart across neighbourhood shops
+                {t.landing.step2Desc}
               </p>
             </div>
           </div>
@@ -276,11 +275,11 @@ export function LandingPage({
             </div>
             <div>
               <p className="font-headline font-bold text-sm text-on-surface">
-                3. Flexible Payments +{' '}
-                <span className="text-tertiary">Loyalty Coins</span>
+                {t.landing.step3TitleLead}{' '}
+                <span className="text-tertiary">{t.landing.step3TitleAccent}</span>
               </p>
               <p className="text-xs text-on-surface-variant">
-                UPI, Card, COD · ₹50 = 1 Coin = ₹1
+                {t.landing.step3Desc}
               </p>
             </div>
           </div>

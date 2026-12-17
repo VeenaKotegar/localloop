@@ -1,5 +1,21 @@
 export type UserRole = 'retailer' | 'customer';
 
+export const INDIAN_LANGUAGE_CODES = [
+  'en-IN',
+  'kn',
+  'hi',
+  'ta',
+  'te',
+  'ml',
+  'mr',
+  'bn',
+  'gu',
+  'pa',
+  'or',
+] as const;
+
+export type IndianLanguageCode = (typeof INDIAN_LANGUAGE_CODES)[number];
+
 export type Region = 'Bangalore City' | 'Bengaluru Rural';
 
 export type StoreCategory =

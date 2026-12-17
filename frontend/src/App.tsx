@@ -6,7 +6,10 @@ import { LandingPage } from './pages/LandingPage';
 import { RetailerDashboard } from './pages/RetailerDashboard';
 import type { AuthResponse, AuthUser, MarketplaceSummary } from './types';
 
+import { useI18n } from './i18n';
+
 export function App() {
+  const { t } = useI18n();
   const [user, setUser] = useState<AuthUser | null>(null);
   const [summary, setSummary] = useState<MarketplaceSummary | null>(null);
   const [initializing, setInitializing] = useState(true);
@@ -69,7 +72,7 @@ export function App() {
   if (initializing) {
     return (
       <div className="min-h-screen bg-surface flex items-center justify-center text-sm font-medium text-on-surface-variant">
-        Loading LOCALLOOP...
+        {t.common.loadingApp}
       </div>
     );
   }

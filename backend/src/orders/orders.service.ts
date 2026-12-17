@@ -24,6 +24,11 @@ import {
   UpdateOrderStatusDto,
 } from './orders.dto';
 import { validateAndAuthorizePayment } from './payment.util';
+import {
+  LOYALTY_COINS_PER_RUPEE,
+  resolveCoinRedemption,
+  validateRequestedCoinBlock,
+} from '../common/loyalty.util';
 
 export interface OrderLineItemView {
   id: string;
@@ -154,7 +159,7 @@ interface LockedCartProductRow extends Record<string, unknown> {
 }
 
 /**
- * Loyalty Coin Rule (1 Loyalty Coin = ₹1):
+ * Loyalty Coin Rule (10 Loyalty Coins = ₹1):
  * - Orders below ₹50 earn 0 coins.
  * - Orders >= ₹50 earn 1 Loyalty Coin per ₹50 spent (FLOOR(total / 50)).
  * - Single orders >= ₹15,000 earn an extra +100 bonus Loyalty Coins.
@@ -169,8 +174,8 @@ export function calculateOrderLoyaltyPoints(total: number): number {
 }
 
 /**
- * Invite 1st-Order Referral Bonus (up to 200 Coins):
- * - Invited new shoppers earn full 200 Coins on a 1st Completed order >= ₹200.
+ * Invite 1st-Order Referral Bonus (up to 200 Coins = ₹20 value):
+ * - Invited new shoppers earn full 200 Coins (worth ₹20) on a 1st Completed order >= ₹200.
  * - Below ₹200, earns FLOOR(total) coins capped below order value.
  */
 export function calculateInviteFirstOrderBonus(total: number): number {
@@ -286,7 +291,7 @@ export class OrdersService {
 
     const paymentMethod: PaymentMethod = dto.paymentMethod ?? 'COD';
     const paymentAuth = validateAndAuthorizePayment(paymentMethod, dto.paymentDetails);
-    const requestedCoins = Math.max(0, Math.floor(dto.coinsToUse ?? 0));
+    const requestedCoins = validateRequestedCoinBlock(dto.coinsToUse ?? 0);
 
     const addressText =
       dto.mode === 'Pickup'
@@ -418,7 +423,7 @@ export class OrdersService {
         }
       }
 
-      let coinsAppliedTotal = 0;
+      let requestedRupeesDiscount = 0;
       if (requestedCoins > 0) {
         const balRes = await tx.query<{ balance: string | number }>(
           `SELECT COALESCE(SUM(points_delta), 0)::int AS balance
@@ -427,12 +432,8 @@ export class OrdersService {
           [customer.sub],
         );
         const balance = Number(balRes.rows[0]?.balance ?? 0);
-        if (balance < requestedCoins) {
-          throw new ConflictException(
-            `Insufficient Loyalty Coins: requested ${requestedCoins}, available ${balance}`,
-          );
-        }
-        coinsAppliedTotal = Math.min(requestedCoins, Math.floor(grandGross));
+        const resolved = resolveCoinRedemption(requestedCoins, balance, grandGross);
+        requestedRupeesDiscount = resolved.discountRupees;
       }
 
       let deliveryFeePerStore = 0;
@@ -443,14 +444,19 @@ export class OrdersService {
         deliveryFeePerStore = Number(setRes.rows[0]?.delivery_base_fee ?? 25);
       }
 
-      let remainingCoins = coinsAppliedTotal;
+      let remainingRupeesDiscount = requestedRupeesDiscount;
+      let coinsAppliedTotal = 0;
+      let discountAppliedTotal = 0;
       const createdOrderIds: string[] = [];
       let qualifyingOrderId: string | null = null;
       let qualifyingOrderTotal = -1;
 
       for (const entry of storeEntries) {
-        const storeDiscount = Math.min(remainingCoins, Math.floor(entry.gross));
-        remainingCoins -= storeDiscount;
+        const storeDiscount = Math.min(remainingRupeesDiscount, Math.floor(entry.gross));
+        const storeCoins = storeDiscount * LOYALTY_COINS_PER_RUPEE;
+        remainingRupeesDiscount -= storeDiscount;
+        coinsAppliedTotal += storeCoins;
+        discountAppliedTotal += storeDiscount;
         const netTotal = Math.max(
           0,
           Math.round((entry.gross + deliveryFeePerStore - storeDiscount) * 100) / 100,
@@ -470,7 +476,7 @@ export class OrdersService {
             customer.sub,
             netTotal,
             storeDiscount,
-            storeDiscount,
+            storeCoins,
             deliveryFeePerStore,
             dto.mode,
             addressText,
@@ -535,7 +541,7 @@ export class OrdersService {
             customer.sub,
             createdOrderIds[0],
             -coinsAppliedTotal,
-            `Applied ${coinsAppliedTotal} Loyalty Coins (₹${coinsAppliedTotal} instant discount)`,
+            `Applied ${coinsAppliedTotal} Loyalty Coins (₹${discountAppliedTotal} instant discount)`,
           ],
         );
       }

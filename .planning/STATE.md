@@ -1,7 +1,7 @@
 # GSD Session State
 
 - **Active Milestone**: Phase 3 — Live Desktop Chrome Walkthrough & Deployment Sign-Off (`REQ-11`, `REQ-12` pending interactive browser/live deploy host checks)
-- **Last Completed**: Phase 5 — Customer Invite & Referral Code (`200 Coins on 1st Order`, `REQ-23`–`REQ-25`) — schema/RLS (`006`/`007`) applied to live Supabase, backend & frontend implemented across Waves 1–3, all unit/E2E/typecheck/build checks and live Supabase smoke verification passing.
+- **Last Completed**: Phase 6 — Indian Languages Only Multi-Language UI & Chatbot + `10 Loyalty Coins = ₹1` conversion (`REQ-26`, `REQ-27`) — 11 Indian languages across all portals/widgets and backend chatbot (`INDIAN_LANGUAGE_CODES`), live Supabase vouchers updated, all unit/E2E/typecheck/build and UTF-8 live HTTP checks passing.
 - **Installed Agent/Plugin Workflow**:
   - Antigravity global workflow plugins (`~/.gemini/config/plugins/`): `gsd`, `multi-model-routing`, `ralph-loop`, `coderabbit`
   - Repository rules: `AGENTS.md` | Ralph Loop backlog: `PRD.md`

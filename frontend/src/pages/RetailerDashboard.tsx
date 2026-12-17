@@ -36,6 +36,7 @@ import {
   RetailerSubscriptionsAndBillingTab,
 } from '../components/RetailerExtensionsTabs';
 import { api, ApiError, resolveMediaUrl } from '../api/client';
+import { useI18n } from '../i18n';
 import type {
   AuthUser,
   BillingSummary,
@@ -125,6 +126,7 @@ const EMPTY_FORM: ProductFormState = {
 };
 
 export function RetailerDashboard({ user, onLogout }: RetailerDashboardProps) {
+  const { t, tf, regionLabel, categoryLabel, statusLabel, paymentLabel } = useI18n();
   const [tab, setTab] = useState<RetailerTab>('home');
   const [inventory, setInventory] = useState<RetailerInventoryOverview | null>(null);
   const [ordersData, setOrdersData] = useState<RetailerOrdersSummary | null>(null);
@@ -446,8 +448,8 @@ export function RetailerDashboard({ user, onLogout }: RetailerDashboardProps) {
           <>
             <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-secondary-container text-on-secondary-fixed text-xs font-semibold">
               <span className="w-2 h-2 rounded-full bg-primary-container" />
-              Retailer Mode • {storeInfo?.name ?? user.storeName ?? 'My Shop'}
-              {storeInfo?.region ? ` (${storeInfo.region})` : ''}
+              {t.retailer.retailerMode} • {storeInfo?.name ?? user.storeName ?? ''}
+              {storeInfo?.region ? ` (${regionLabel(storeInfo.region)})` : ''}
             </span>
             {storeInfo?.offer && (
               <span className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-tertiary-fixed text-on-tertiary-fixed text-xs font-semibold">
@@ -464,7 +466,7 @@ export function RetailerDashboard({ user, onLogout }: RetailerDashboardProps) {
             className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-surface-container hover:bg-surface-container-high text-on-surface font-medium text-sm transition-colors"
           >
             <LogOut className="w-4 h-4" />
-            <span>Logout</span>
+            <span>{t.common.logout}</span>
           </button>
         }
         subNav={
@@ -472,21 +474,21 @@ export function RetailerDashboard({ user, onLogout }: RetailerDashboardProps) {
             <div className="max-w-7xl mx-auto px-4 sm:px-6 py-2.5 flex items-center gap-2 overflow-x-auto no-scrollbar">
               {(
                 [
-                  ['home', 'Home', Home],
-                  ['products', `Products (${inventory?.totalSkus ?? 0})`, Package],
+                  ['home', t.retailerNav.home, Home],
+                  ['products', tf(t.retailerNav.products, { count: inventory?.totalSkus ?? 0 }), Package],
                   [
                     'orders',
-                    `Orders (${ordersData?.pendingCount ?? 0})`,
+                    tf(t.retailerNav.orders, { count: ordersData?.pendingCount ?? 0 }),
                     ReceiptText,
                   ],
-                  ['stock', 'Stock Health', TrendingUp],
-                  ['pricing', 'Pricing & Tools', Calculator],
-                  ['demand', `Demand (${openRequestsCount})`, Megaphone],
-                  ['prediction', 'Next Month Prediction', BarChart3],
-                  ['brand-promos', 'Brand & Promos', Building2],
-                  ['deals', 'Group Deals', Users],
-                  ['billing', 'Plan & Billing', BadgeCheck],
-                  ['feedback', 'Feedback', MessageSquare],
+                  ['stock', t.retailerNav.stock, TrendingUp],
+                  ['pricing', t.retailerNav.pricing, Calculator],
+                  ['demand', tf(t.retailerNav.demand, { count: openRequestsCount }), Megaphone],
+                  ['prediction', t.retailerNav.prediction, BarChart3],
+                  ['brand-promos', t.retailerNav.brandPromos, Building2],
+                  ['deals', t.retailerNav.deals, Users],
+                  ['billing', t.retailerNav.billing, BadgeCheck],
+                  ['feedback', t.retailerNav.feedback, MessageSquare],
                 ] as const
               ).map(([id, label, Icon]) => (
                 <button
@@ -523,7 +525,7 @@ export function RetailerDashboard({ user, onLogout }: RetailerDashboardProps) {
               onClick={() => setToast(null)}
               className="text-xs font-bold underline"
             >
-              Dismiss
+              {t.common.dismiss}
             </button>
           </div>
         )}
@@ -537,11 +539,10 @@ export function RetailerDashboard({ user, onLogout }: RetailerDashboardProps) {
               </div>
               <div>
                 <p className="font-headline font-bold text-base sm:text-lg">
-                  {ordersData!.pendingCount} New Pending Order
-                  {ordersData!.pendingCount > 1 ? 's' : ''} waiting for response
+                  {tf(t.retailer.pendingBanner, { count: ordersData!.pendingCount })}
                 </p>
                 <p className="text-xs sm:text-sm text-on-tertiary/90">
-                  Customers nearby are waiting for your confirmation.
+                  {t.retailer.pendingSubtext}
                 </p>
               </div>
             </div>
@@ -550,7 +551,7 @@ export function RetailerDashboard({ user, onLogout }: RetailerDashboardProps) {
               onClick={() => setTab('orders')}
               className="px-5 py-2.5 rounded-xl bg-surface-container-lowest text-tertiary font-bold text-sm hover:bg-tertiary-fixed transition-colors shrink-0"
             >
-              View Orders →
+              {t.retailer.viewOrdersBtn}
             </button>
           </div>
         )}
@@ -562,7 +563,7 @@ export function RetailerDashboard({ user, onLogout }: RetailerDashboardProps) {
             <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
               <div className="bg-surface-container-lowest border border-outline-variant rounded-xl p-5 flex flex-col justify-between">
                 <div className="flex items-center justify-between text-on-surface-variant mb-2">
-                  <span className="text-sm font-medium">Confirmed Sales</span>
+                  <span className="text-sm font-medium">{t.retailer.confirmedSales}</span>
                   <IndianRupee className="w-5 h-5 text-primary-container" />
                 </div>
                 <div>
@@ -570,14 +571,14 @@ export function RetailerDashboard({ user, onLogout }: RetailerDashboardProps) {
                     ₹{ordersData?.todayRevenue ?? 0}
                   </p>
                   <p className="text-xs text-secondary-deep font-medium mt-1">
-                    Accepted &amp; completed orders
+                    {t.retailer.confirmedSub}
                   </p>
                 </div>
               </div>
 
               <div className="bg-surface-container-lowest border border-outline-variant rounded-xl p-5 flex flex-col justify-between">
                 <div className="flex items-center justify-between text-on-surface-variant mb-2">
-                  <span className="text-sm font-medium">Active Orders</span>
+                  <span className="text-sm font-medium">{t.retailer.activeOrders}</span>
                   <ShoppingBag className="w-5 h-5 text-tertiary-container" />
                 </div>
                 <div>
@@ -585,14 +586,14 @@ export function RetailerDashboard({ user, onLogout }: RetailerDashboardProps) {
                     {ordersData?.activeCount ?? 0}
                   </p>
                   <p className="text-xs text-tertiary font-semibold mt-1 tabular-nums">
-                    {ordersData?.pendingCount ?? 0} waiting for action
+                    {tf(t.retailer.waitingAction, { count: ordersData?.pendingCount ?? 0 })}
                   </p>
                 </div>
               </div>
 
               <div className="bg-surface-container-lowest border border-outline-variant rounded-xl p-5 flex flex-col justify-between">
                 <div className="flex items-center justify-between text-on-surface-variant mb-2">
-                  <span className="text-sm font-medium">Low / Out Stock</span>
+                  <span className="text-sm font-medium">{t.retailer.lowOutStock}</span>
                   <AlertTriangle className="w-5 h-5 text-error" />
                 </div>
                 <div>
@@ -600,14 +601,14 @@ export function RetailerDashboard({ user, onLogout }: RetailerDashboardProps) {
                     {(inventory?.lowStockCount ?? 0) + (inventory?.outOfStockCount ?? 0)}
                   </p>
                   <p className="text-xs text-error font-medium mt-1">
-                    Restock needed soon
+                    {t.retailer.restockSoon}
                   </p>
                 </div>
               </div>
 
               <div className="bg-surface-container-lowest border border-outline-variant rounded-xl p-5 flex flex-col justify-between">
                 <div className="flex items-center justify-between text-on-surface-variant mb-2">
-                  <span className="text-sm font-medium">Local Customers</span>
+                  <span className="text-sm font-medium">{t.retailer.localCustomers}</span>
                   <Users className="w-5 h-5 text-secondary-deep" />
                 </div>
                 <div>
@@ -615,7 +616,7 @@ export function RetailerDashboard({ user, onLogout }: RetailerDashboardProps) {
                     {ordersData?.repeatCustomersCount ?? 0}
                   </p>
                   <p className="text-xs text-on-surface-variant mt-1">
-                    Unique buyers served
+                    {t.retailer.uniqueBuyers}
                   </p>
                 </div>
               </div>
@@ -626,7 +627,7 @@ export function RetailerDashboard({ user, onLogout }: RetailerDashboardProps) {
                 className="bg-primary-container hover:bg-primary text-on-primary rounded-xl p-5 flex flex-col items-center justify-center gap-2 text-center font-headline font-bold text-base shadow-sm transition-colors"
               >
                 <PlusCircle className="w-7 h-7" />
-                <span>+ ADD NEW PRODUCT</span>
+                <span>{t.retailer.addNewProductBtn}</span>
               </button>
             </section>
 
@@ -637,14 +638,14 @@ export function RetailerDashboard({ user, onLogout }: RetailerDashboardProps) {
                 <div className="flex items-center justify-between">
                   <div>
                     <h1 className="font-headline text-xl font-bold text-on-surface">
-                      Live Order Inbox
+                      {t.retailer.liveOrderInbox}
                     </h1>
                     <p className="text-sm text-on-surface-variant">
-                      Tap Accept to start packing or Reject if items are out of stock.
+                      {t.retailer.inboxSub}
                     </p>
                   </div>
                   <span className="px-3 py-1 rounded-full bg-tertiary-fixed text-on-tertiary-fixed text-xs font-bold tabular-nums">
-                    {pendingOrders.length} Pending
+                    {tf(t.retailer.pendingBadge, { count: pendingOrders.length })}
                   </span>
                 </div>
 
@@ -652,7 +653,7 @@ export function RetailerDashboard({ user, onLogout }: RetailerDashboardProps) {
                   (o) => o.status === 'Pending' || o.status === 'Accepted' || o.status === 'Ready',
                 ).length === 0 ? (
                   <div className="bg-surface-container-lowest border border-outline-variant rounded-xl p-8 text-center text-sm text-on-surface-variant">
-                    No active orders right now. New customer orders appear here immediately.
+                    {t.retailer.noActiveOrders}
                   </div>
                 ) : (
                   (ordersData?.orders ?? [])
@@ -680,10 +681,10 @@ export function RetailerDashboard({ user, onLogout }: RetailerDashboardProps) {
                   </div>
                   <div>
                     <h2 className="font-headline font-bold text-base text-on-surface">
-                      Low-Stock &amp; Margin Quick Calculator
+                      {t.retailer.quickCalcTitle}
                     </h2>
                     <p className="text-xs text-on-surface-variant">
-                      Check your profit per item before setting prices.
+                      {t.retailer.quickCalcSub}
                     </p>
                   </div>
                 </div>
@@ -692,7 +693,7 @@ export function RetailerDashboard({ user, onLogout }: RetailerDashboardProps) {
                   <div className="grid grid-cols-2 gap-3">
                     <div>
                       <label className="block text-[11px] font-semibold text-on-surface-variant mb-1">
-                        Cost Price (₹)
+                        {t.retailer.costPriceLabel}
                       </label>
                       <input
                         type="number"
@@ -703,7 +704,7 @@ export function RetailerDashboard({ user, onLogout }: RetailerDashboardProps) {
                     </div>
                     <div>
                       <label className="block text-[11px] font-semibold text-on-surface-variant mb-1">
-                        Selling Price (₹)
+                        {t.retailer.sellingPriceLabel}
                       </label>
                       <input
                         type="number"
@@ -715,13 +716,13 @@ export function RetailerDashboard({ user, onLogout }: RetailerDashboardProps) {
                   </div>
                   <div className="grid grid-cols-2 gap-3">
                     <div className="bg-surface-container-lowest rounded-lg p-3 border border-outline-variant/60">
-                      <span className="text-[11px] text-on-surface-variant">Profit / Unit</span>
+                      <span className="text-[11px] text-on-surface-variant">{t.retailer.profitPerUnit}</span>
                       <p className="font-headline text-xl font-extrabold text-primary tabular-nums">
                         ₹{calcResult.profitUnit}
                       </p>
                     </div>
                     <div className="bg-surface-container-lowest rounded-lg p-3 border border-outline-variant/60">
-                      <span className="text-[11px] text-on-surface-variant">Margin %</span>
+                      <span className="text-[11px] text-on-surface-variant">{t.retailer.marginPercent}</span>
                       <p className="font-headline text-xl font-extrabold text-primary tabular-nums">
                         {calcResult.marginPct}%
                       </p>
@@ -732,15 +733,15 @@ export function RetailerDashboard({ user, onLogout }: RetailerDashboardProps) {
                 <div className="space-y-2.5">
                   <div className="flex items-center justify-between">
                     <h3 className="font-headline font-bold text-sm text-on-surface">
-                      Low-Stock Threshold Alerts
+                      {t.retailer.lowStockAlertsTitle}
                     </h3>
                     <span className="text-xs font-bold text-error tabular-nums">
-                      {alertProducts.length} items
+                      {tf(t.common.itemsCount, { count: alertProducts.length })}
                     </span>
                   </div>
                   {alertProducts.length === 0 ? (
                     <p className="text-xs text-secondary-deep bg-secondary-container/50 p-3 rounded-lg">
-                      All shelf items are comfortably stocked above threshold!
+                      {t.retailer.allHealthyMsg}
                     </p>
                   ) : (
                     alertProducts.slice(0, 4).map((p) => (
@@ -783,17 +784,17 @@ export function RetailerDashboard({ user, onLogout }: RetailerDashboardProps) {
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
                 <h1 className="font-headline text-2xl font-bold text-on-surface">
-                  Store Product Catalog
+                  {t.retailer.catalogTitle}
                 </h1>
                 <p className="text-sm text-on-surface-variant">
-                  Add, edit, upload product photos, and manage shelf availability.
+                  {t.retailer.catalogSub}
                 </p>
               </div>
               <div className="flex items-center gap-3">
                 <input
                   value={productSearch}
                   onChange={(e) => setProductSearch(e.target.value)}
-                  placeholder="Filter products..."
+                  placeholder={t.retailer.filterPlaceholder}
                   className="px-3.5 py-2.5 rounded-xl border border-outline-variant bg-surface-container-lowest text-sm"
                 />
                 <button
@@ -802,7 +803,7 @@ export function RetailerDashboard({ user, onLogout }: RetailerDashboardProps) {
                   className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-primary-container hover:bg-primary text-on-primary font-headline font-bold text-sm shrink-0"
                 >
                   <PlusCircle className="w-4 h-4" />
-                  <span>+ ADD NEW PRODUCT</span>
+                  <span>{t.retailer.addNewProductBtn}</span>
                 </button>
               </div>
             </div>
@@ -837,7 +838,7 @@ export function RetailerDashboard({ user, onLogout }: RetailerDashboardProps) {
                         </span>
                       </div>
                       <p className="text-xs text-on-surface-variant">
-                        {p.variant} • {p.category}
+                        {p.variant} • {categoryLabel(p.category)}
                       </p>
                       <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs tabular-nums">
                         <span className="font-bold text-primary">Sell: ₹{p.price}</span>
@@ -888,7 +889,7 @@ export function RetailerDashboard({ user, onLogout }: RetailerDashboardProps) {
           <section className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <h1 className="font-headline text-2xl font-bold text-on-surface">
-                Store Order Management
+                {t.retailer.liveOrderInbox}
               </h1>
               <div className="flex flex-wrap gap-2">
                 {(['All', 'Pending', 'Accepted', 'Ready', 'Completed', 'Rejected'] as const).map(
@@ -903,7 +904,7 @@ export function RetailerDashboard({ user, onLogout }: RetailerDashboardProps) {
                           : 'bg-surface-container-lowest border border-outline-variant text-on-surface-variant'
                       }`}
                     >
-                      {st}
+                      {st === 'All' ? t.common.all : statusLabel(st)}
                     </button>
                   ),
                 )}
@@ -932,11 +933,11 @@ export function RetailerDashboard({ user, onLogout }: RetailerDashboardProps) {
                 <div className="flex items-center gap-2">
                   <Phone className="w-4 h-4 text-primary-container" />
                   <h2 className="font-headline font-bold text-base text-on-surface">
-                    Customer Phone Callbacks ({callbacks.length})
+                    {tf(t.retailer.callbacksTitle, { count: callbacks.length })}
                   </h2>
                 </div>
                 {callbacks.length === 0 ? (
-                  <p className="text-xs text-on-surface-variant">No pending customer callback requests.</p>
+                  <p className="text-xs text-on-surface-variant">{t.retailer.noCallbacks}</p>
                 ) : (
                   <div className="space-y-2">
                     {callbacks.map((cb) => (
@@ -946,7 +947,7 @@ export function RetailerDashboard({ user, onLogout }: RetailerDashboardProps) {
                       >
                         <div>
                           <p className="font-bold text-on-surface">
-                            {cb.customerName} ({cb.customerPhone}) · {cb.status}
+                            {cb.customerName} ({cb.customerPhone}) · {statusLabel(cb.status)}
                           </p>
                           <p className="text-on-surface-variant">{cb.notes}</p>
                         </div>
@@ -958,7 +959,7 @@ export function RetailerDashboard({ user, onLogout }: RetailerDashboardProps) {
                             }
                             className="px-2.5 py-1 rounded-lg bg-secondary-container text-primary-container font-bold shrink-0"
                           >
-                            Mark Called
+                            {t.retailer.markCalledBtn}
                           </button>
                         )}
                       </div>
@@ -990,7 +991,7 @@ export function RetailerDashboard({ user, onLogout }: RetailerDashboardProps) {
                 <div className="flex items-center gap-2">
                   <Phone className="w-4 h-4 text-tertiary-container" />
                   <h2 className="font-headline font-bold text-base text-on-surface">
-                    Create Phone Order (Manual POS)
+                    {t.retailer.createPhoneOrderTitle}
                   </h2>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -1025,15 +1026,15 @@ export function RetailerDashboard({ user, onLogout }: RetailerDashboardProps) {
                     onChange={(e) => setPhoneMode(e.target.value as OrderMode)}
                     className="px-3 py-2 rounded-lg border border-outline-variant text-xs bg-surface"
                   >
-                    <option value="Pickup">Pickup</option>
-                    <option value="Delivery">Delivery (+₹25)</option>
+                    <option value="Pickup">{t.common.pickup}</option>
+                    <option value="Delivery">{t.common.delivery} (+₹25)</option>
                   </select>
                 </div>
                 <button
                   type="submit"
                   className="px-4 py-2 rounded-xl bg-primary-container text-on-primary text-xs font-bold"
                 >
-                  Log Phone Order
+                  {t.retailer.logPhoneOrderBtn}
                 </button>
               </form>
             </div>
@@ -1045,25 +1046,25 @@ export function RetailerDashboard({ user, onLogout }: RetailerDashboardProps) {
           <section className="space-y-6">
             <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
               <div className="bg-surface-container-lowest border border-outline-variant rounded-xl p-5">
-                <p className="text-xs text-on-surface-variant">Total SKUs</p>
+                <p className="text-xs text-on-surface-variant">{t.retailer.totalSkus}</p>
                 <p className="font-headline text-2xl font-bold mt-1 tabular-nums">
                   {inventory.totalSkus}
                 </p>
               </div>
               <div className="bg-surface-container-lowest border border-outline-variant rounded-xl p-5">
-                <p className="text-xs text-on-surface-variant">Healthy In-Stock</p>
+                <p className="text-xs text-on-surface-variant">{t.retailer.healthyInStock}</p>
                 <p className="font-headline text-2xl font-bold text-secondary-deep mt-1 tabular-nums">
                   {inventory.inStockSkus}
                 </p>
               </div>
               <div className="bg-surface-container-lowest border border-outline-variant rounded-xl p-5">
-                <p className="text-xs text-on-surface-variant">Total Shelf Sales Value</p>
+                <p className="text-xs text-on-surface-variant">{t.retailer.shelfSalesValue}</p>
                 <p className="font-headline text-2xl font-bold text-primary mt-1 tabular-nums">
                   ₹{inventory.totalInventorySalesValue}
                 </p>
               </div>
               <div className="bg-surface-container-lowest border border-outline-variant rounded-xl p-5">
-                <p className="text-xs text-on-surface-variant">Estimated Stock Profit</p>
+                <p className="text-xs text-on-surface-variant">{t.retailer.estStockProfit}</p>
                 <p className="font-headline text-2xl font-bold text-tertiary mt-1 tabular-nums">
                   ₹{inventory.totalInventoryProfitValue}
                 </p>
@@ -1073,7 +1074,7 @@ export function RetailerDashboard({ user, onLogout }: RetailerDashboardProps) {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               <div className="bg-surface-container-lowest border border-outline-variant rounded-xl p-5 space-y-3">
                 <h2 className="font-headline text-lg font-bold text-on-surface">
-                  Fast Movers (Top Selling)
+                  {t.retailer.fastMovers}
                 </h2>
                 <ul className="space-y-2.5">
                   {inventory.fastMovers.map((p) => (
@@ -1084,11 +1085,11 @@ export function RetailerDashboard({ user, onLogout }: RetailerDashboardProps) {
                       <div>
                         <p className="font-semibold text-on-surface">{p.name}</p>
                         <p className="text-xs text-on-surface-variant tabular-nums">
-                          {p.availableStock} left • ₹{p.price}
+                          {tf(t.common.leftCount, { count: p.availableStock })} • ₹{p.price}
                         </p>
                       </div>
                       <span className="px-2.5 py-1 rounded-full bg-primary-container text-on-primary text-xs font-bold tabular-nums">
-                        {p.salesCount} sold
+                        {tf(t.retailer.soldCount, { count: p.salesCount })}
                       </span>
                     </li>
                   ))}
@@ -1097,7 +1098,7 @@ export function RetailerDashboard({ user, onLogout }: RetailerDashboardProps) {
 
               <div className="bg-surface-container-lowest border border-outline-variant rounded-xl p-5 space-y-3">
                 <h2 className="font-headline text-lg font-bold text-on-surface">
-                  Slow Movers (Promote or Discount)
+                  {t.retailer.slowMovers}
                 </h2>
                 <ul className="space-y-2.5">
                   {inventory.slowMovers.map((p) => (
@@ -1108,11 +1109,11 @@ export function RetailerDashboard({ user, onLogout }: RetailerDashboardProps) {
                       <div>
                         <p className="font-semibold text-on-surface">{p.name}</p>
                         <p className="text-xs text-on-surface-variant tabular-nums">
-                          {p.availableStock} left • Margin {p.pricing.marginPercent}%
+                          {tf(t.common.leftCount, { count: p.availableStock })} • {p.pricing.marginPercent}%
                         </p>
                       </div>
                       <span className="px-2.5 py-1 rounded-full bg-tertiary-fixed text-on-tertiary-fixed text-xs font-bold tabular-nums">
-                        {p.salesCount} sold
+                        {tf(t.retailer.soldCount, { count: p.salesCount })}
                       </span>
                     </li>
                   ))}
@@ -1127,12 +1128,12 @@ export function RetailerDashboard({ user, onLogout }: RetailerDashboardProps) {
           <section className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
             <div className="bg-surface-container-lowest border border-outline-variant rounded-xl p-6 space-y-4">
               <h2 className="font-headline text-xl font-bold text-on-surface">
-                Profit &amp; Margin Pricing Calculator
+                {t.retailer.pricingCalcTitle}
               </h2>
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs font-semibold text-on-surface-variant mb-1">
-                    Buying / Cost Price (₹)
+                    {t.retailer.costPriceLabel}
                   </label>
                   <input
                     type="number"
@@ -1143,7 +1144,7 @@ export function RetailerDashboard({ user, onLogout }: RetailerDashboardProps) {
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-on-surface-variant mb-1">
-                    Selling Price (₹)
+                    {t.retailer.sellingPriceLabel}
                   </label>
                   <input
                     type="number"
@@ -1154,7 +1155,7 @@ export function RetailerDashboard({ user, onLogout }: RetailerDashboardProps) {
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-on-surface-variant mb-1">
-                    Printed MRP (₹)
+                    {t.retailer.printedMrpLabel}
                   </label>
                   <input
                     type="number"
@@ -1165,7 +1166,7 @@ export function RetailerDashboard({ user, onLogout }: RetailerDashboardProps) {
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-on-surface-variant mb-1">
-                    Batch Quantity
+                    {t.retailer.batchQtyLabel}
                   </label>
                   <input
                     type="number"
@@ -1178,25 +1179,25 @@ export function RetailerDashboard({ user, onLogout }: RetailerDashboardProps) {
 
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2">
                 <div className="p-3 rounded-lg bg-surface-container-low">
-                  <p className="text-[11px] text-on-surface-variant">Profit / Unit</p>
+                  <p className="text-[11px] text-on-surface-variant">{t.retailer.profitPerUnit}</p>
                   <p className="font-headline font-bold text-lg text-primary tabular-nums">
                     ₹{calcResult.profitUnit}
                   </p>
                 </div>
                 <div className="p-3 rounded-lg bg-surface-container-low">
-                  <p className="text-[11px] text-on-surface-variant">Margin %</p>
+                  <p className="text-[11px] text-on-surface-variant">{t.retailer.marginPercent}</p>
                   <p className="font-headline font-bold text-lg text-secondary-deep tabular-nums">
                     {calcResult.marginPct}%
                   </p>
                 </div>
                 <div className="p-3 rounded-lg bg-surface-container-low">
-                  <p className="text-[11px] text-on-surface-variant">Total Sales</p>
+                  <p className="text-[11px] text-on-surface-variant">{t.retailer.totalSales}</p>
                   <p className="font-headline font-bold text-lg text-on-surface tabular-nums">
                     ₹{calcResult.totalSales}
                   </p>
                 </div>
                 <div className="p-3 rounded-lg bg-tertiary-fixed/60">
-                  <p className="text-[11px] text-tertiary">Total Profit</p>
+                  <p className="text-[11px] text-tertiary">{t.retailer.totalProfit}</p>
                   <p className="font-headline font-bold text-lg text-tertiary tabular-nums">
                     ₹{calcResult.totalProfit}
                   </p>
@@ -1211,12 +1212,12 @@ export function RetailerDashboard({ user, onLogout }: RetailerDashboardProps) {
               <div className="flex items-center gap-2">
                 <Flame className="w-5 h-5 text-tertiary-container" />
                 <h2 className="font-headline text-xl font-bold text-on-surface">
-                  Shop Promotions &amp; Store of the Day
+                  {t.retailer.storePromoTitle}
                 </h2>
               </div>
               <div>
                 <label className="block text-xs font-semibold text-on-surface-variant mb-1">
-                  Active Store Offer Banner
+                  {t.retailer.offerBannerLabel}
                 </label>
                 <input
                   value={offerDraft}
@@ -1232,13 +1233,13 @@ export function RetailerDashboard({ user, onLogout }: RetailerDashboardProps) {
                   onChange={(e) => setStoreOfDayDraft(e.target.checked)}
                   className="rounded border-outline-variant text-primary-container focus:ring-primary-container"
                 />
-                <span>Feature my shop as Store of the Day</span>
+                <span>{t.retailer.featureStoreLabel}</span>
               </label>
               <button
                 type="submit"
                 className="px-5 py-2.5 rounded-xl bg-primary-container hover:bg-primary text-on-primary font-headline font-bold text-sm"
               >
-                Save Shop Promotion
+                {t.retailer.savePromoBtn}
               </button>
             </form>
           </section>
@@ -1249,12 +1250,9 @@ export function RetailerDashboard({ user, onLogout }: RetailerDashboardProps) {
           <section className="space-y-4">
             <div>
               <h1 className="font-headline text-2xl font-bold text-on-surface">
-                Customer &quot;Find It For Me&quot; Demand Alerts
+                {t.retailer.demandTitle}
               </h1>
-              <p className="text-sm text-on-surface-variant">
-                Reply with your price and available quantity when a nearby customer is searching
-                for an item.
-              </p>
+              <p className="text-sm text-on-surface-variant">{t.retailer.demandSub}</p>
             </div>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {requests.map((req) => {
@@ -1274,11 +1272,11 @@ export function RetailerDashboard({ user, onLogout }: RetailerDashboardProps) {
                           {req.itemName}
                         </h3>
                         <p className="text-xs text-on-surface-variant">
-                          Requested by {req.customerName} • {req.category} • {req.locality}
+                          {req.customerName} • {categoryLabel(req.category)} • {req.locality}
                         </p>
                       </div>
                       <span className="px-2.5 py-1 rounded-full bg-tertiary-fixed text-on-tertiary-fixed text-xs font-bold">
-                        {req.status}
+                        {statusLabel(req.status)}
                       </span>
                     </div>
                     {req.notes && (
@@ -1289,7 +1287,7 @@ export function RetailerDashboard({ user, onLogout }: RetailerDashboardProps) {
                     <div className="grid grid-cols-2 gap-2">
                       <input
                         type="number"
-                        placeholder="Your Price ₹"
+                        placeholder={t.retailer.sellingPriceLabel}
                         value={draft.price}
                         onChange={(e) =>
                           setReplyDrafts((prev) => ({
@@ -1301,7 +1299,7 @@ export function RetailerDashboard({ user, onLogout }: RetailerDashboardProps) {
                       />
                       <input
                         type="number"
-                        placeholder="Available Qty"
+                        placeholder={t.retailer.batchQtyLabel}
                         value={draft.qty}
                         onChange={(e) =>
                           setReplyDrafts((prev) => ({
@@ -1313,7 +1311,7 @@ export function RetailerDashboard({ user, onLogout }: RetailerDashboardProps) {
                       />
                     </div>
                     <input
-                      placeholder="Short note (e.g. Fresh batch ready for pickup)"
+                      placeholder={t.retailer.descriptionLabel}
                       value={draft.message}
                       onChange={(e) =>
                         setReplyDrafts((prev) => ({
@@ -1328,7 +1326,7 @@ export function RetailerDashboard({ user, onLogout }: RetailerDashboardProps) {
                       onClick={() => handleSendReply(req.id)}
                       className="w-full py-2 rounded-lg bg-primary-container hover:bg-primary text-on-primary text-xs font-bold"
                     >
-                      Send Quote Reply
+                      {t.retailer.sendQuoteReply}
                     </button>
                   </div>
                 );
@@ -1343,66 +1341,69 @@ export function RetailerDashboard({ user, onLogout }: RetailerDashboardProps) {
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h1 className="font-headline text-2xl font-bold text-on-surface">
-                  Order Prediction for Next Month
+                  {t.retailer.predictionTitle}
                 </h1>
                 <p className="text-sm text-on-surface-variant">
-                  Forecasted demand, projected revenue/profit, and SKU restock plan based on{' '}
-                  <strong className="text-on-surface">{prediction.basedOnOrdersCount}</strong>{' '}
-                  orders and{' '}
-                  <strong className="text-on-surface">{prediction.historicalUnitsSold}</strong>{' '}
-                  historical units sold.
+                  {tf(t.retailer.predictionSub, {
+                    orders: prediction.basedOnOrdersCount,
+                    units: prediction.historicalUnitsSold,
+                  })}
                 </p>
               </div>
               <span className="px-3.5 py-1.5 rounded-full bg-secondary-container text-primary-container text-xs font-bold tabular-nums">
-                Trend: {prediction.growthTrendPercent >= 0 ? '+' : ''}
-                {prediction.growthTrendPercent}%
+                {tf(t.retailer.trendBadge, {
+                  sign: prediction.growthTrendPercent >= 0 ? '+' : '',
+                  pct: prediction.growthTrendPercent,
+                })}
               </span>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
               <div className="bg-primary-container text-on-primary rounded-2xl p-5 shadow-sm">
                 <p className="text-xs font-semibold text-primary-fixed uppercase tracking-wide">
-                  Predicted Next Month Orders
+                  {t.retailer.predictionOrders}
                 </p>
                 <p className="font-headline text-3xl font-extrabold mt-1 tabular-nums">
-                  {prediction.predictedNextMonthOrders} orders
+                  {tf(t.retailer.ordersCount, { count: prediction.predictedNextMonthOrders })}
                 </p>
                 <p className="text-xs text-primary-fixed/90 mt-1 tabular-nums">
-                  Range: {prediction.confidenceMinOrders} – {prediction.confidenceMaxOrders}{' '}
-                  orders
+                  {tf(t.retailer.rangeOrders, {
+                    min: prediction.confidenceMinOrders,
+                    max: prediction.confidenceMaxOrders,
+                  })}
                 </p>
               </div>
               <div className="bg-surface-container-lowest border border-outline-variant rounded-2xl p-5 shadow-sm">
                 <p className="text-xs font-semibold text-on-surface-variant">
-                  Projected Monthly Revenue
+                  {t.retailer.projectedRevenue}
                 </p>
                 <p className="font-headline text-3xl font-extrabold text-primary mt-1 tabular-nums">
                   ₹{prediction.predictedNextMonthRevenue.toLocaleString('en-IN')}
                 </p>
                 <p className="text-xs text-on-surface-variant mt-1">
-                  Estimated gross billing
+                  {t.retailer.estGrossBilling}
                 </p>
               </div>
               <div className="bg-surface-container-lowest border border-outline-variant rounded-2xl p-5 shadow-sm">
                 <p className="text-xs font-semibold text-on-surface-variant">
-                  Projected Monthly Profit
+                  {t.retailer.projectedProfit}
                 </p>
                 <p className="font-headline text-3xl font-extrabold text-secondary-deep mt-1 tabular-nums">
                   ₹{prediction.predictedNextMonthProfit.toLocaleString('en-IN')}
                 </p>
                 <p className="text-xs text-on-surface-variant mt-1">
-                  Based on SKU margins
+                  {t.retailer.basedOnSkuMargins}
                 </p>
               </div>
               <div className="bg-surface-container-lowest border border-outline-variant rounded-2xl p-5 shadow-sm">
                 <p className="text-xs font-semibold text-on-surface-variant">
-                  Channel &amp; Payment Mix
+                  {t.retailer.channelMix}
                 </p>
                 <p className="font-headline text-2xl font-extrabold text-tertiary mt-1">
-                  {prediction.topPaymentMethod}
+                  {paymentLabel(prediction.topPaymentMethod)}
                 </p>
                 <p className="text-xs text-on-surface-variant mt-1 tabular-nums">
-                  Pickup share: {prediction.pickupSharePercent}%
+                  {tf(t.retailer.pickupShare, { pct: prediction.pickupSharePercent })}
                 </p>
               </div>
             </div>
@@ -1410,20 +1411,20 @@ export function RetailerDashboard({ user, onLogout }: RetailerDashboardProps) {
             <div className="bg-surface-container-lowest border border-outline-variant rounded-2xl overflow-hidden shadow-sm">
               <div className="px-6 py-4 border-b border-outline-variant bg-surface-container-low">
                 <h2 className="font-headline text-lg font-bold text-on-surface">
-                  Next Month SKU Demand &amp; Restock Plan
+                  {t.retailer.skuPlanTitle}
                 </h2>
               </div>
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-sm">
                   <thead className="bg-surface-container-low/60 border-b border-outline-variant text-xs uppercase text-on-surface-variant">
                     <tr>
-                      <th className="px-5 py-3 font-semibold">Product</th>
-                      <th className="px-5 py-3 font-semibold">Past Sales</th>
-                      <th className="px-5 py-3 font-semibold">Predicted Next Month</th>
-                      <th className="px-5 py-3 font-semibold">Available Now</th>
-                      <th className="px-5 py-3 font-semibold">Recommended Restock</th>
-                      <th className="px-5 py-3 font-semibold">Est. Revenue</th>
-                      <th className="px-5 py-3 font-semibold">Status</th>
+                      <th className="px-5 py-3 font-semibold">{t.retailer.productCol}</th>
+                      <th className="px-5 py-3 font-semibold">{t.retailer.pastSalesCol}</th>
+                      <th className="px-5 py-3 font-semibold">{t.retailer.predictedNextCol}</th>
+                      <th className="px-5 py-3 font-semibold">{t.retailer.availableNowCol}</th>
+                      <th className="px-5 py-3 font-semibold">{t.retailer.recommendedRestockCol}</th>
+                      <th className="px-5 py-3 font-semibold">{t.retailer.estRevenueCol}</th>
+                      <th className="px-5 py-3 font-semibold">{t.retailer.statusCol}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-outline-variant/50 tabular-nums">
@@ -1432,20 +1433,20 @@ export function RetailerDashboard({ user, onLogout }: RetailerDashboardProps) {
                         <td className="px-5 py-3.5">
                           <p className="font-semibold text-on-surface">{sku.productName}</p>
                           <p className="text-xs text-on-surface-variant">
-                            {sku.variant} • {sku.category}
+                            {sku.variant} • {categoryLabel(sku.category)}
                           </p>
                         </td>
                         <td className="px-5 py-3.5 text-on-surface-variant">
-                          {sku.historicalSales} units
+                          {tf(t.retailer.unitsCount, { count: sku.historicalSales })}
                         </td>
                         <td className="px-5 py-3.5 font-bold text-primary-container">
-                          {sku.predictedNextMonthQty} units
+                          {tf(t.retailer.unitsCount, { count: sku.predictedNextMonthQty })}
                         </td>
                         <td className="px-5 py-3.5">{sku.currentAvailable}</td>
                         <td className="px-5 py-3.5 font-bold text-tertiary">
                           {sku.recommendedRestockQty > 0
-                            ? `+${sku.recommendedRestockQty} units`
-                            : 'Sufficient'}
+                            ? `+${tf(t.retailer.unitsCount, { count: sku.recommendedRestockQty })}`
+                            : t.retailer.sufficientLabel}
                         </td>
                         <td className="px-5 py-3.5 font-semibold">
                           ₹{sku.projectedRevenue.toLocaleString('en-IN')}
@@ -1460,7 +1461,11 @@ export function RetailerDashboard({ user, onLogout }: RetailerDashboardProps) {
                                   : 'bg-secondary-container text-primary-container'
                             }`}
                           >
-                            {sku.urgency}
+                            {sku.urgency === 'Restock Now'
+                              ? t.retailer.urgencyRestock
+                              : sku.urgency === 'Monitor'
+                                ? t.retailer.urgencyMonitor
+                                : t.retailer.urgencyHealthy}
                           </span>
                         </td>
                       </tr>
@@ -1510,7 +1515,7 @@ export function RetailerDashboard({ user, onLogout }: RetailerDashboardProps) {
         {tab === 'feedback' && (
           <section className="space-y-4">
             <h1 className="font-headline text-2xl font-bold text-on-surface">
-              Merchant &amp; Platform Feedback
+              {t.feedback.retailerTitle}
             </h1>
             <FeedbackSection
               role="retailer"
@@ -1527,13 +1532,13 @@ export function RetailerDashboard({ user, onLogout }: RetailerDashboardProps) {
           <div className="w-full max-w-lg bg-surface-container-lowest border border-outline-variant rounded-xl shadow-xl overflow-hidden my-8">
             <div className="flex items-center justify-between px-6 py-4 border-b border-surface-variant bg-surface-container-low">
               <h2 className="font-headline text-lg font-bold text-on-surface">
-                {form.id ? 'Edit Product' : 'Add New Product'}
+                {form.id ? t.retailer.editProductTitle : t.retailer.addProductTitle}
               </h2>
               <button
                 type="button"
                 onClick={() => setProductModalOpen(false)}
                 className="p-1.5 rounded-lg hover:bg-surface-container"
-                aria-label="Close modal"
+                aria-label={t.common.close}
               >
                 <X className="w-5 h-5" />
               </button>
@@ -1543,7 +1548,7 @@ export function RetailerDashboard({ user, onLogout }: RetailerDashboardProps) {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-semibold text-on-surface-variant mb-1">
-                    Product Name
+                    {t.retailer.productNameLabel}
                   </label>
                   <input
                     required
@@ -1555,7 +1560,7 @@ export function RetailerDashboard({ user, onLogout }: RetailerDashboardProps) {
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-on-surface-variant mb-1">
-                    Category
+                    {t.retailer.categoryFieldLabel}
                   </label>
                   <select
                     value={form.category}
@@ -1566,7 +1571,7 @@ export function RetailerDashboard({ user, onLogout }: RetailerDashboardProps) {
                   >
                     {CATEGORIES.map((c) => (
                       <option key={c} value={c}>
-                        {c}
+                        {categoryLabel(c)}
                       </option>
                     ))}
                   </select>
@@ -1576,7 +1581,7 @@ export function RetailerDashboard({ user, onLogout }: RetailerDashboardProps) {
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                 <div>
                   <label className="block text-xs font-semibold text-on-surface-variant mb-1">
-                    Pack / Variant
+                    {t.retailer.packVariantLabel}
                   </label>
                   <input
                     required
@@ -1588,7 +1593,7 @@ export function RetailerDashboard({ user, onLogout }: RetailerDashboardProps) {
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-on-surface-variant mb-1">
-                    Cost (₹)
+                    {t.retailer.shortCostLabel}
                   </label>
                   <input
                     required
@@ -1602,7 +1607,7 @@ export function RetailerDashboard({ user, onLogout }: RetailerDashboardProps) {
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-on-surface-variant mb-1">
-                    Selling (₹)
+                    {t.retailer.shortSellingLabel}
                   </label>
                   <input
                     required
@@ -1616,7 +1621,7 @@ export function RetailerDashboard({ user, onLogout }: RetailerDashboardProps) {
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-on-surface-variant mb-1">
-                    MRP (₹)
+                    {t.retailer.shortMrpLabel}
                   </label>
                   <input
                     required
@@ -1633,7 +1638,7 @@ export function RetailerDashboard({ user, onLogout }: RetailerDashboardProps) {
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-semibold text-on-surface-variant mb-1">
-                    Shelf Stock Quantity
+                    {t.retailer.shelfStockQtyLabel}
                   </label>
                   <input
                     required
@@ -1646,7 +1651,7 @@ export function RetailerDashboard({ user, onLogout }: RetailerDashboardProps) {
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-on-surface-variant mb-1">
-                    Low-Stock Alert Threshold
+                    {t.retailer.lowStockThresholdLabel}
                   </label>
                   <input
                     required
@@ -1663,13 +1668,13 @@ export function RetailerDashboard({ user, onLogout }: RetailerDashboardProps) {
 
               <div>
                 <label className="block text-xs font-semibold text-on-surface-variant mb-1">
-                  Description
+                  {t.retailer.descriptionLabel}
                 </label>
                 <textarea
                   rows={2}
                   value={form.description}
                   onChange={(e) => setForm({ ...form, description: e.target.value })}
-                  placeholder="Short shopper-friendly note..."
+                  placeholder={t.retailer.descriptionLabel}
                   className="w-full px-3.5 py-2 rounded-lg border border-outline-variant text-sm"
                 />
               </div>
@@ -1677,7 +1682,7 @@ export function RetailerDashboard({ user, onLogout }: RetailerDashboardProps) {
               <div className="flex flex-wrap items-center justify-between gap-3 p-3 rounded-lg bg-surface-container-low border border-outline-variant/60">
                 <label className="inline-flex items-center gap-2 text-xs font-semibold text-primary cursor-pointer">
                   <Upload className="w-4 h-4" />
-                  <span>{uploadingPhoto ? 'Uploading...' : 'Upload Product Photo'}</span>
+                  <span>{uploadingPhoto ? t.retailer.uploadingBtn : t.retailer.uploadPhotoBtn}</span>
                   <input
                     type="file"
                     accept="image/png,image/jpeg,image/webp,image/svg+xml"
@@ -1687,7 +1692,7 @@ export function RetailerDashboard({ user, onLogout }: RetailerDashboardProps) {
                 </label>
                 {form.imageUrl && (
                   <span className="text-[11px] text-secondary-deep font-medium truncate max-w-[200px]">
-                    Photo ready
+                    {t.retailer.photoReady}
                   </span>
                 )}
               </div>
@@ -1699,7 +1704,7 @@ export function RetailerDashboard({ user, onLogout }: RetailerDashboardProps) {
                   onChange={(e) => setForm({ ...form, available: e.target.checked })}
                   className="rounded border-outline-variant text-primary-container"
                 />
-                <span>Available for customers to order</span>
+                <span>{t.retailer.availableToggle}</span>
               </label>
 
               <button
@@ -1707,7 +1712,7 @@ export function RetailerDashboard({ user, onLogout }: RetailerDashboardProps) {
                 disabled={savingProduct}
                 className="w-full py-3 rounded-xl bg-primary-container hover:bg-primary text-on-primary font-headline font-bold text-sm disabled:opacity-60"
               >
-                {savingProduct ? 'Saving...' : 'SAVE PRODUCT'}
+                {savingProduct ? t.retailer.savingProductBtn : t.retailer.saveProductBtn}
               </button>
             </form>
           </div>
@@ -1729,6 +1734,7 @@ function OrderInboxCard({
     status: 'Accepted' | 'Rejected' | 'Ready' | 'Completed',
   ) => Promise<void>;
 }) {
+  const { t, tf, statusLabel, paymentLabel } = useI18n();
   return (
     <article className="bg-surface-container-lowest border border-outline-variant rounded-xl p-5 space-y-4 shadow-sm">
       <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-surface-variant">
@@ -1741,13 +1747,17 @@ function OrderInboxCard({
               {order.customerName}
             </h2>
             <p className="text-xs text-on-surface-variant tabular-nums">
-              Order #{order.orderCode} • {order.orderSource} • {order.mode} ({order.address})
+              {tf(t.retailer.orderNumber, { code: order.orderCode })} • {order.orderSource} •{' '}
+              {order.mode === 'Pickup' ? t.common.pickup : t.common.delivery} ({order.address})
             </p>
             <p className="text-[11px] font-semibold text-primary-container mt-0.5 tabular-nums">
-              Payment: {order.paymentMethod} ({order.paymentStatus})
+              {tf(t.retailer.paymentSummary, {
+                method: paymentLabel(order.paymentMethod),
+                status: paymentLabel(order.paymentStatus),
+              })}
               {order.paymentReference ? ` · ${order.paymentReference}` : ''}
               {order.coinsRedeemed > 0
-                ? ` · ${order.coinsRedeemed} Loyalty Coins used`
+                ? ` · ${order.coinsRedeemed} Loyalty Coins (-₹${order.discountAmount})`
                 : ''}
               {order.commissionAmount > 0
                 ? ` · Sim. Commission ₹${order.commissionAmount}`
@@ -1756,7 +1766,7 @@ function OrderInboxCard({
           </div>
         </div>
         <span className={`px-3 py-1 rounded-full text-xs font-bold ${ORDER_BADGE[order.status]}`}>
-          {order.status}
+          {statusLabel(order.status)}
         </span>
       </div>
 
@@ -1773,7 +1783,9 @@ function OrderInboxCard({
       </ul>
 
       <div className="flex items-center justify-between pt-3 border-t border-surface-variant">
-        <span className="text-sm font-medium text-on-surface-variant">Order Total</span>
+        <span className="text-sm font-medium text-on-surface-variant">
+          {t.retailer.orderTotalLabel}
+        </span>
         <span className="font-headline text-xl font-bold text-primary tabular-nums">
           ₹{order.total}
         </span>
@@ -1787,7 +1799,7 @@ function OrderInboxCard({
             className="py-3 px-4 rounded-xl bg-primary-container hover:bg-primary text-on-primary font-headline font-bold text-sm flex items-center justify-center gap-2 transition-colors"
           >
             <CheckCircle2 className="w-4 h-4" />
-            <span>ACCEPT ORDER</span>
+            <span>{t.retailer.acceptOrderBtn}</span>
           </button>
           <button
             type="button"
@@ -1795,7 +1807,7 @@ function OrderInboxCard({
             className="py-3 px-4 rounded-xl border-2 border-error text-error hover:bg-error-container font-headline font-bold text-sm flex items-center justify-center gap-2 transition-colors"
           >
             <XCircle className="w-4 h-4" />
-            <span>REJECT</span>
+            <span>{t.retailer.rejectBtn}</span>
           </button>
         </div>
       )}
@@ -1807,7 +1819,7 @@ function OrderInboxCard({
             onClick={() => onAction(order.id, 'Ready')}
             className="py-2.5 px-4 rounded-xl bg-primary-container hover:bg-primary text-on-primary font-headline font-bold text-sm"
           >
-            MARK AS READY
+            {t.retailer.markReadyBtn}
           </button>
           <button
             type="button"
@@ -1815,7 +1827,7 @@ function OrderInboxCard({
             className="py-2.5 px-4 rounded-xl bg-secondary-container hover:bg-secondary-fixed text-on-secondary-fixed font-headline font-bold text-sm flex items-center justify-center gap-1.5"
           >
             <Sparkles className="w-4 h-4" />
-            <span>MARK COMPLETED</span>
+            <span>{t.retailer.markCompletedBtn}</span>
           </button>
         </div>
       )}
@@ -1827,7 +1839,7 @@ function OrderInboxCard({
           className="w-full py-2.5 px-4 rounded-xl bg-primary-container hover:bg-primary text-on-primary font-headline font-bold text-sm flex items-center justify-center gap-2"
         >
           <Sparkles className="w-4 h-4" />
-          <span>MARK COMPLETED (AWARD LOYALTY)</span>
+          <span>{t.retailer.markCompletedLoyaltyBtn}</span>
         </button>
       )}
     </article>

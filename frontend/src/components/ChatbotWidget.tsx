@@ -10,6 +10,7 @@ import {
   X,
 } from 'lucide-react';
 import { api, ApiError } from '../api/client';
+import { useI18n } from '../i18n';
 import type {
   AuthUser,
   ChatbotProductMatch,
@@ -30,20 +31,6 @@ interface ChatbotWidgetProps {
   onCartUpdated?: () => void;
   onOpenCart?: () => void;
 }
-
-const INITIAL_SUGGESTIONS_GUEST: ChatbotSuggestion[] = [
-  { label: 'Loyalty coins rule', query: 'How do Loyalty Coins work?' },
-  { label: 'Payment options', query: 'What payment gateway options are supported?' },
-  { label: 'Bangalore City & Rural', query: 'Show stores in Bangalore City and Bengaluru Rural' },
-  { label: 'Find coffee in stock', query: 'Find coffee in stock' },
-];
-
-const INITIAL_SUGGESTIONS_RETAILER: ChatbotSuggestion[] = [
-  { label: 'Next month prediction', query: 'What is my order prediction for next month?' },
-  { label: 'Low stock alert', query: 'Check low stock alerts in my store' },
-  { label: 'Feedback rating', query: 'What is our customer feedback rating?' },
-  { label: 'Loyalty coins info', query: 'How do Loyalty Coins work?' },
-];
 
 function renderFormattedText(text: string, isCustomer: boolean) {
   const lines = text.split('\n');
@@ -70,6 +57,7 @@ function renderFormattedText(text: string, isCustomer: boolean) {
 }
 
 export function ChatbotWidget({ user, onCartUpdated, onOpenCart }: ChatbotWidgetProps) {
+  const { lang, t, tf, regionLabel } = useI18n();
   const [open, setOpen] = useState(false);
   const [regionScope, setRegionScope] = useState<Region | 'All'>('All');
   const [input, setInput] = useState('');
@@ -83,23 +71,69 @@ export function ChatbotWidget({ user, onCartUpdated, onOpenCart }: ChatbotWidget
   useEffect(() => {
     const greeting =
       user?.role === 'retailer'
-        ? `Hello ${user.name}! Ask me for your **next-month order prediction**, low-stock alerts, store orders, or feedback rating.`
-        : `Hello${user ? ` ${user.name}` : ''}! Ask me about **Bangalore City & Bengaluru Rural** shops, live shelf stock, **Payment Gateway** methods, or **Loyalty Coins** (₹50 = 1 Coin = ₹1; ₹15,000+ gives +100 Bonus).`;
+        ? tf(t.chatbot.greetRetailer, { name: user.name })
+        : tf(t.chatbot.greetCustomer, { namePart: user ? ` ${user.name}` : '' });
+
+    const retailerSuggestions: ChatbotSuggestion[] = [
+      {
+        label: t.chatbot.sugNextMonth,
+        query:
+          lang === 'en-IN'
+            ? 'What is my order prediction for next month?'
+            : t.chatbot.sugNextMonth,
+      },
+      {
+        label: t.chatbot.sugLowStock,
+        query:
+          lang === 'en-IN' ? 'Check low stock alerts in my store' : t.chatbot.sugLowStock,
+      },
+      {
+        label: t.chatbot.sugFeedback,
+        query:
+          lang === 'en-IN' ? 'What is our customer feedback rating?' : t.chatbot.sugFeedback,
+      },
+      {
+        label: t.chatbot.sugCoins,
+        query: lang === 'en-IN' ? 'How do Loyalty Coins work?' : t.chatbot.sugCoins,
+      },
+    ];
+
+    const guestSuggestions: ChatbotSuggestion[] = [
+      {
+        label: t.chatbot.sugCoins,
+        query: lang === 'en-IN' ? 'How do Loyalty Coins work?' : t.chatbot.sugCoins,
+      },
+      {
+        label: t.chatbot.sugPayments,
+        query:
+          lang === 'en-IN'
+            ? 'What payment gateway options are supported?'
+            : t.chatbot.sugPayments,
+      },
+      {
+        label: t.chatbot.sugCityRural,
+        query:
+          lang === 'en-IN'
+            ? 'Show stores in Bangalore City and Bengaluru Rural'
+            : t.chatbot.sugCityRural,
+      },
+      {
+        label: t.chatbot.sugCoffee,
+        query: lang === 'en-IN' ? 'Find coffee in stock' : t.chatbot.sugCoffee,
+      },
+    ];
 
     setMessages([
       {
         id: 'welcome',
         sender: 'bot',
         text: greeting,
-        suggestions:
-          user?.role === 'retailer'
-            ? INITIAL_SUGGESTIONS_RETAILER
-            : INITIAL_SUGGESTIONS_GUEST,
+        suggestions: user?.role === 'retailer' ? retailerSuggestions : guestSuggestions,
       },
     ]);
     setAddedProductIds({});
     setCartNotice(null);
-  }, [user?.sub, user?.role, user?.name]);
+  }, [user?.sub, user?.role, user?.name, lang, t, tf]);
 
   useEffect(() => {
     if (scrollRef.current) {
@@ -122,7 +156,11 @@ export function ChatbotWidget({ user, onCartUpdated, onOpenCart }: ChatbotWidget
     setCartNotice(null);
 
     try {
-      const res = await api.askChatbot({ message: trimmed, region: regionScope });
+      const res = await api.askChatbot({
+        message: trimmed,
+        region: regionScope,
+        language: lang,
+      });
       const botMsg: ChatMessage = {
         id: `b-${Date.now()}`,
         sender: 'bot',
@@ -150,11 +188,11 @@ export function ChatbotWidget({ user, onCartUpdated, onOpenCart }: ChatbotWidget
 
   async function handleChatAddToCart(item: ChatbotProductMatch) {
     if (!user) {
-      setCartNotice('Sign in via Customer Login on the page to add items to your cart.');
+      setCartNotice(t.chatbot.signInRequired);
       return;
     }
     if (user.role !== 'customer') {
-      setCartNotice('Switch to Customer mode to add items to a cart.');
+      setCartNotice(t.chatbot.switchCustomer);
       return;
     }
     if (item.stock <= 0 || addingProductId === item.id) return;
@@ -165,7 +203,7 @@ export function ChatbotWidget({ user, onCartUpdated, onOpenCart }: ChatbotWidget
       await api.addToCart(item.id, 1);
       setAddedProductIds((prev) => ({ ...prev, [item.id]: true }));
       onCartUpdated?.();
-      setCartNotice(`Added "${item.name}" to your basket!`);
+      setCartNotice(tf(t.chatbot.addedNotice, { name: item.name }));
     } catch (err) {
       setCartNotice(
         err instanceof ApiError ? err.message : 'Could not add item to your basket.',
@@ -212,17 +250,15 @@ export function ChatbotWidget({ user, onCartUpdated, onOpenCart }: ChatbotWidget
               </div>
               <div>
                 <p className="font-headline font-bold text-sm leading-tight">
-                  LOCALLOOP Assistant
+                  {t.chatbot.title}
                 </p>
-                <p className="text-[11px] opacity-85">
-                  Live stock · Payments · Loyalty · Forecasts
-                </p>
+                <p className="text-[11px] opacity-85">{t.chatbot.subtitle}</p>
               </div>
             </div>
             <button
               type="button"
               onClick={() => setOpen(false)}
-              aria-label="Close chatbot"
+              aria-label={t.common.close}
               className="p-1.5 rounded-lg hover:bg-white/15 transition-colors"
             >
               <X className="w-4 h-4" />
@@ -237,7 +273,7 @@ export function ChatbotWidget({ user, onCartUpdated, onOpenCart }: ChatbotWidget
             }`}
           >
             <span className={`font-semibold ${isCustomer ? 'text-zinc-500' : 'text-on-surface-variant'}`}>
-              Region scope:
+              {t.chatbot.regionScope}
             </span>
             <div className="flex items-center gap-1">
               {(['All', 'Bangalore City', 'Bengaluru Rural'] as const).map((r) => (
@@ -255,7 +291,11 @@ export function ChatbotWidget({ user, onCartUpdated, onOpenCart }: ChatbotWidget
                         : 'bg-surface-container-lowest text-on-surface-variant border border-outline-variant hover:bg-surface-container'
                   }`}
                 >
-                  {r === 'All' ? 'All' : r === 'Bangalore City' ? 'City' : 'Rural'}
+                  {r === 'All'
+                    ? t.chatbot.scopeAll
+                    : r === 'Bangalore City'
+                      ? t.chatbot.scopeCity
+                      : t.chatbot.scopeRural}
                 </button>
               ))}
             </div>
@@ -316,7 +356,7 @@ export function ChatbotWidget({ user, onCartUpdated, onOpenCart }: ChatbotWidget
                                 isCustomer ? 'text-zinc-500' : 'text-on-surface-variant'
                               }`}
                             >
-                              {p.storeName} · {p.storeRegion}
+                              {p.storeName} · {regionLabel(p.storeRegion)}
                             </p>
                           </div>
                           <div className="flex items-center gap-2 shrink-0">
@@ -337,7 +377,9 @@ export function ChatbotWidget({ user, onCartUpdated, onOpenCart }: ChatbotWidget
                                       : 'text-secondary-deep'
                                 }`}
                               >
-                                {outOfStock ? 'Out' : `${p.stock} left`}
+                                {outOfStock
+                                  ? t.common.out
+                                  : tf(t.common.leftCount, { count: p.stock })}
                               </p>
                             </div>
                             {showCartActions && (
@@ -354,12 +396,12 @@ export function ChatbotWidget({ user, onCartUpdated, onOpenCart }: ChatbotWidget
                                 {isAdded ? (
                                   <>
                                     <Check className="w-3 h-3" />
-                                    <span>Added</span>
+                                    <span>{t.chatbot.added}</span>
                                   </>
                                 ) : (
                                   <>
                                     <Plus className="w-3 h-3" />
-                                    <span>{isAdding ? '...' : 'Add to Cart'}</span>
+                                    <span>{isAdding ? '...' : t.chatbot.addToCart}</span>
                                   </>
                                 )}
                               </button>
@@ -401,7 +443,7 @@ export function ChatbotWidget({ user, onCartUpdated, onOpenCart }: ChatbotWidget
                     : 'bg-surface-container-lowest border-outline-variant text-on-surface-variant'
                 }`}
               >
-                <span>Checking live store data...</span>
+                <span>{t.chatbot.checking}</span>
               </div>
             )}
           </div>
@@ -419,7 +461,7 @@ export function ChatbotWidget({ user, onCartUpdated, onOpenCart }: ChatbotWidget
                   className="inline-flex items-center gap-1 font-bold text-emerald-700 hover:underline shrink-0"
                 >
                   <ShoppingBag className="w-3 h-3" />
-                  <span>View Cart →</span>
+                  <span>{t.chatbot.viewCart}</span>
                 </button>
               )}
             </div>
@@ -436,7 +478,7 @@ export function ChatbotWidget({ user, onCartUpdated, onOpenCart }: ChatbotWidget
             <input
               value={input}
               onChange={(e) => setInput(e.target.value)}
-              placeholder="Ask stock, coins, payment, prediction..."
+              placeholder={t.chatbot.placeholder}
               className={`flex-1 px-3 py-2 rounded-xl border text-xs focus:outline-none focus:ring-2 ${
                 isCustomer
                   ? 'border-zinc-200 bg-zinc-50 focus:bg-white focus:ring-emerald-500'
@@ -446,7 +488,7 @@ export function ChatbotWidget({ user, onCartUpdated, onOpenCart }: ChatbotWidget
             <button
               type="submit"
               disabled={busy || !input.trim()}
-              aria-label="Send message"
+              aria-label={t.chatbot.sendAria}
               className={`p-2 rounded-xl text-white transition-colors disabled:opacity-50 ${
                 isCustomer
                   ? 'bg-emerald-600 hover:bg-emerald-700'
@@ -469,7 +511,7 @@ export function ChatbotWidget({ user, onCartUpdated, onOpenCart }: ChatbotWidget
         }`}
       >
         <MessageCircle className={`w-4 h-4 ${isCustomer ? 'text-emerald-400' : ''}`} />
-        <span>{open ? 'Hide Assistant' : 'Ask LOCALLOOP'}</span>
+        <span>{open ? t.chatbot.launcherHide : t.chatbot.launcherAsk}</span>
       </button>
     </div>
   );

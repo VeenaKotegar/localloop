@@ -262,13 +262,63 @@ describe('LOCALLOOP Full-Stack API (PostgreSQL E2E)', () => {
     };
     expect(passport.pointsBalance).toBe(47);
 
-    // Redeem 25-coin (₹25) reward
-    const firstReward = passport.rewards.find((r) => r.pointsCost === 25)!;
+    // Top up +75 Coins via a ₹3,750 order so Karthik reaches 122 Coins and redeems the 100-coin (₹10) starter voucher
+    const firstReward = passport.rewards.find((r) => r.pointsCost === 100)!;
+    expect(firstReward).toBeDefined();
+
+    await request(server)
+      .post('/api/loyalty/redeem')
+      .set('Authorization', `Bearer ${customer.accessToken}`)
+      .send({ rewardId: firstReward.id })
+      .expect(409);
+
+    const silkProdRes = await request(server)
+      .post('/api/products')
+      .set('Authorization', `Bearer ${retailer.accessToken}`)
+      .send({
+        name: 'Mysore Silk Gift Hamper',
+        category: 'Clothing',
+        variant: 'Festival Box',
+        description: 'Pure silk festive gift pack',
+        costPrice: 3100,
+        price: 3750,
+        mrp: 4200,
+        stock: 2,
+        lowStockThreshold: 1,
+      })
+      .expect(201);
+    const silkProd = silkProdRes.body as ProductBody;
+
+    await request(server)
+      .post('/api/cart/items')
+      .set('Authorization', `Bearer ${customer.accessToken}`)
+      .send({ productId: silkProd.id, qty: 1 })
+      .expect(201);
+
+    const silkCheckout = await request(server)
+      .post('/api/orders/checkout')
+      .set('Authorization', `Bearer ${customer.accessToken}`)
+      .send({ mode: 'Pickup', paymentMethod: 'COD', idempotencyKey: 'voucher-topup-order' })
+      .expect(201);
+    const silkOrder = (silkCheckout.body as OrderBody[])[0];
+
+    await request(server)
+      .patch(`/api/orders/${silkOrder.id}/status`)
+      .set('Authorization', `Bearer ${retailer.accessToken}`)
+      .send({ status: 'Accepted' })
+      .expect(200);
+    await request(server)
+      .patch(`/api/orders/${silkOrder.id}/status`)
+      .set('Authorization', `Bearer ${retailer.accessToken}`)
+      .send({ status: 'Completed' })
+      .expect(200);
+
     const redeemRes = await request(server)
       .post('/api/loyalty/redeem')
       .set('Authorization', `Bearer ${customer.accessToken}`)
       .send({ rewardId: firstReward.id })
       .expect(201);
+    expect((redeemRes.body as { reward: { discountValue: number } }).reward.discountValue).toBe(10);
     expect((redeemRes.body as { passport: { pointsBalance: number } }).passport.pointsBalance).toBe(
       22,
     );
@@ -315,7 +365,7 @@ describe('LOCALLOOP Full-Stack API (PostgreSQL E2E)', () => {
       ),
     ).toBe(true);
 
-    // 10. Payment validation, Loyalty Coin discount (1 Coin = ₹1), and Cancel refund
+    // 10. Payment validation, Loyalty Coin discount (10 Coins = ₹1), and Cancel refund
     await request(server)
       .post('/api/cart/items')
       .set('Authorization', `Bearer ${customer.accessToken}`)
@@ -329,6 +379,16 @@ describe('LOCALLOOP Full-Stack API (PostgreSQL E2E)', () => {
         mode: 'Pickup',
         paymentMethod: 'UPI',
         paymentDetails: { upiId: 'invalid-upi' },
+      })
+      .expect(400);
+
+    await request(server)
+      .post('/api/orders/checkout')
+      .set('Authorization', `Bearer ${customer.accessToken}`)
+      .send({
+        mode: 'Pickup',
+        paymentMethod: 'COD',
+        coinsToUse: 5,
       })
       .expect(400);
 
@@ -349,8 +409,8 @@ describe('LOCALLOOP Full-Stack API (PostgreSQL E2E)', () => {
       .expect(201);
     const coinOrder = (coinCheckout.body as OrderBody[])[0];
     expect(coinOrder.coinsRedeemed).toBe(10);
-    expect(coinOrder.discountAmount).toBe(10);
-    expect(coinOrder.total).toBe(120); // 130 - 10
+    expect(coinOrder.discountAmount).toBe(1); // 10 Coins = ₹1
+    expect(coinOrder.total).toBe(129); // 130 - 1
     expect(coinOrder.paymentStatus).toBe('Paid');
     expect(coinOrder.paymentReference).toContain('PAY-CC-');
 
@@ -937,5 +997,29 @@ describe('LOCALLOOP Full-Stack API (PostgreSQL E2E)', () => {
     const resetRes = await request(server).post('/api/demo/reset').expect(201);
     expect((resetRes.body as { stores: number; products: number }).stores).toBe(10);
     expect((resetRes.body as { stores: number; products: number }).products).toBe(21);
+
+    // 20. Indian-Only Multi-Language Chatbot (Accepts 11 Indian languages, rejects non-Indian)
+    const chatKnRes = await request(server)
+      .post('/api/chatbot/message')
+      .send({ message: 'ಲಾಯಲ್ಟಿ ನಾಣ್ಯ ನಿಯಮ', language: 'kn' })
+      .expect(201);
+    const chatKnBody = chatKnRes.body as { reply: string };
+    expect(chatKnBody.reply).toContain('ಲಾಯಲ್ಟಿ ನಾಣ್ಯ');
+    expect(chatKnBody.reply).toContain('10');
+
+    const chatHiProductRes = await request(server)
+      .post('/api/chatbot/message')
+      .send({ message: 'कॉफी स्टॉक खोजें', language: 'hi' })
+      .expect(201);
+    const chatHiBody = chatHiProductRes.body as {
+      reply: string;
+      matchedProducts: Array<{ id: string; name: string }>;
+    };
+    expect(chatHiBody.matchedProducts.length).toBeGreaterThan(0);
+
+    await request(server)
+      .post('/api/chatbot/message')
+      .send({ message: 'Hello', language: 'fr' })
+      .expect(400);
   }, 60000);
 });

@@ -21,10 +21,10 @@ Built with a **NestJS** REST API (`backend/`), a **React + TypeScript + Vite + T
 - **Interactive Payment Gateway**: Choose **Credit Card**, **Debit Card**, **UPI**, or **COD** (`Cash on Delivery`) at checkout with instant gateway validation (`Paid` / `Pending` / `Refunded`) and unique transaction references (`PAY-CC-...`, `PAY-DC-...`, `PAY-UPI-...`, `COD-...`). Cancelling or rejecting an order automatically refunds payment status and any redeemed Loyalty Coins.
 - **Order Tracking & Cancel**: Track order progress (`Pending → Accepted → Ready → Completed` or `Rejected` / `Cancelled`) and cancel `Pending` orders (releasing reserved stock & coins).
 - **Find It For Me**: Broadcast enquiries for unavailable items to nearby stores, compare store quotes, and select a winning quote (`Fulfilled`).
-- **Loyalty Coins (`1 Loyalty Coin = ₹1`)**:
+- **Loyalty Coins (`10 Loyalty Coins = ₹1`)**:
   - **Progressive Earn**: Orders under `₹50` earn `0` coins; completed orders of `₹50+` earn `FLOOR(total / 50)` coins (`₹50 = 1 Coin`).
   - **High-Value Single-Order Bonus**: Single completed orders of **`₹15,000+`** unlock **`+100` Bonus Loyalty Coins** (e.g., `₹15,000` earns `300 + 100 = 400` coins).
-  - **Redeem at Checkout or Passport**: Toggle Loyalty Coins directly at checkout (`1 Coin = ₹1` instant discount) or redeem reward vouchers in the **Loyalty Coins** tab.
+  - **Redeem at Checkout or Passport**: Toggle Loyalty Coins directly at checkout in multiples of `10` Coins (`10 Coins = ₹1` instant discount) or redeem starter vouchers from **`100 Coins = ₹10`** (`250 Coins = ₹25`, `500 Coins = ₹50`) in the **Coins** tab.
 - **Customer Feedback Form**: Submit 1–5 star ratings and category feedback visible across both Customer and Retailer views.
 
 ### For Shop Owners (Retailers)
@@ -38,8 +38,9 @@ Built with a **NestJS** REST API (`backend/`), a **React + TypeScript + Vite + T
 - **Pricing & Margin Calculator + Store Promos**: Interactive calculator for Profit/Unit (`₹`), Margin (`%`), Discount (`%`), and batch sales/profit totals, plus store offer and **Store of the Day** controls.
 - **Demand Alerts & Feedback**: View customer **Find It For Me** requests with quoted price/notes and inspect Community Pulse ratings.
 
-### Assistant Chatbot (`Ask LOCALLOOP`)
-- **Live-DB Neighbourhood Assistant**: Floating chat widget available across Landing, Customer, and Retailer screens (`POST /api/chatbot/message`). Supports region-scoped queries (`All`, `Bangalore City`, `Bengaluru Rural`) to look up live product availability & prices, explain Loyalty Coin rules (`₹50 = 1 Coin = ₹1`, `₹15,000+ = +100 Bonus`) and live balances, list supported payment methods, track customer/store orders, summarize community ratings, and surface **Order Prediction for Next Month** and low-stock alerts for signed-in shop owners.
+### Assistant Chatbot (`Ask LOCALLOOP`) & Indian-Only Multi-Language UI
+- **11 Indian Languages Only**: Switch the entire interface and **Ask LOCALLOOP** chatbot strictly across `English (India) (en-IN)`, `ಕನ್ನಡ (Kannada)`, `हिन्दी (Hindi)`, `தமிழ் (Tamil)`, `తెలుగు (Telugu)`, `മലയാളം (Malayalam)`, `मराठी (Marathi)`, `বাংলা (Bengali)`, `ગુજરાતી (Gujarati)`, `ਪੰਜਾਬੀ (Punjabi)`, and `ଓଡ଼ିଆ (Odia)` from any header switcher (`I18nProvider`). Non-Indian language codes are rejected by `ValidationPipe` (`400 Bad Request`).
+- **Live-DB Neighbourhood Assistant**: Floating chat widget available across Landing, Customer, and Retailer screens (`POST /api/chatbot/message`). Supports region-scoped (`All`, `Bangalore City`, `Bengaluru Rural`) and Indian-language queries (including native-script keywords & product synonyms) to look up live product availability & prices (with one-tap `Add to Cart`), explain Loyalty Coin rules (`₹50 = 1 Coin`, `10 Coins = ₹1`, `₹15,000+ = +100 Bonus`) and live balances, list supported payment methods, track customer/store orders, summarize community ratings, and surface **Order Prediction for Next Month** and low-stock alerts for signed-in shop owners.
 
 ### Core Reliability & Security Rules
 - **Role Isolation**: JWT Bearer auth (`AuthGuard`) and `@Roles(...)` (`RolesGuard`) isolate customer vs. retailer routes (`403 Forbidden` across roles). PINs are salted and hashed with Node `scrypt` (`hashPin` / `verifyPin`).
@@ -124,8 +125,8 @@ Designed in Google Stitch (`projects/6047353098360636176`, design system `assets
 1. Open the Landing Page (`http://localhost:3000` or `http://localhost:5173`) and open **Ask LOCALLOOP** in the bottom-right corner to query Bangalore City / Bengaluru Rural stores, product stock, Payment options, or Loyalty Coin rules.
 2. Click **Demo Retailer Login (Nandi Provisions)** (Indiranagar, Bangalore City) or click **Register Shop**.
 3. Explore **Home**, **Next Month Prediction**, **Brand & Promos**, **Group Deals**, **Plan & Billing** (Simulated Billing & Commission Ledger), **Feedback**, and **Pricing & Tools**, inspect **Customer Phone Callbacks** or **Create Phone Order**, or click **+ Add Product** in **Products**.
-4. Click **Logout**, then click **Demo Customer Login** (`Karthik Subramanian`, starts with **42 Loyalty Coins** = `₹42`).
-5. On **Shop** or **Nearby Stock Radar**, filter by **Region**, **Locality**, and Category, try **Compare Shops** or **Search by Photo**, bookmark items to **Promos & Saved**, join a deal in **Group Deals**, request a callback via **Call Store**, add items from 1 or more stores to the **Split-Store Cart**, toggle **Use Loyalty Coins (`1 Coin = ₹1`)**, select **Credit Card / Debit Card / UPI / COD**, and click **Pay / Place Order**.
+4. Click **Logout**, then click **Demo Customer Login** (`Karthik Subramanian`, starts with **42 Loyalty Coins** = `₹4.20`, up to `40` Coins = `₹4` instant discount).
+5. On **Shop** or **Nearby Stock Radar**, filter by **Region**, **Locality**, and Category, try **Compare Shops** or **Search by Photo**, bookmark items to **Promos & Saved**, join a deal in **Group Deals**, request a callback via **Call Store**, add items from 1 or more stores to the **Split-Store Cart**, toggle **Use Loyalty Coins (`10 Coins = ₹1`)**, select **Credit Card / Debit Card / UPI / COD**, and click **Pay / Place Order**.
 6. Log back in as Retailer → **ACCEPT ORDER** → **MARK AS READY** → **MARK COMPLETED** (orders `>= ₹50` award `FLOOR(total / 50)` coins; single orders `>= ₹15,000` add `+100` bonus coins).
 7. Log back in as Customer → check **My Orders**, **Loyalty Coins**, and submit feedback in **Feedback**.
 8. Click **Reset Demo Data** on the Landing Page anytime to restore the clean `10`-store / `21`-product Bengaluru dataset.
@@ -212,7 +213,7 @@ Open **http://localhost:3000** (or **http://localhost:5173** in dev mode). Do no
 | Find It For Me | `GET /api/requests`, `POST /api/requests`, `POST /api/requests/:id/replies`, `POST /api/requests/:id/select-reply/:replyId` | Customer / Retailer |
 | Loyalty Coins & Referrals | `GET /api/loyalty`, `POST /api/loyalty/redeem`, `GET /api/loyalty/referral/validate` | Public / Customer |
 | Feedback | `GET /api/feedback`, `POST /api/feedback` | Customer & Retailer |
-| Chatbot | `POST /api/chatbot/message` (`{ message, region? }`) | Public / Optional JWT |
+| Chatbot | `POST /api/chatbot/message` (`{ message, region?, language? }`) | Public / Optional JWT |
 
 ### Invite & Referral Codes (`Up to 200 Coins on 1st Order`)
 
@@ -241,7 +242,7 @@ Open **http://localhost:3000** (or **http://localhost:5173** in dev mode). Do no
 # TypeScript checks (backend + frontend)
 npm run typecheck
 
-# Backend unit tests (pricing.util.spec.ts, password.util.spec.ts, orders.logic.spec.ts)
+# Backend unit tests (pricing.util.spec.ts, password.util.spec.ts, chatbot-i18n.spec.ts, orders.logic.spec.ts)
 npm test
 
 # PostgreSQL E2E tests (runs against embedded PGlite + 001, 004 & 006 migrations)

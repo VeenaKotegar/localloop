@@ -40,6 +40,7 @@ import {
 } from '../components/CustomerExtensionsTabs';
 import { FeedbackSection } from '../components/FeedbackSection';
 import { api, ApiError, resolveMediaUrl } from '../api/client';
+import { useI18n } from '../i18n';
 import type {
   AuthUser,
   CartSummary,
@@ -106,6 +107,7 @@ export function CustomerDashboard({
   cartRefreshToken = 0,
   openCartSignal = 0,
 }: CustomerDashboardProps) {
+  const { t, tf, categoryLabel, statusLabel, paymentLabel } = useI18n();
   const [tab, setTab] = useState<CustomerTab>('shop');
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState<'All' | StoreCategory>('All');
@@ -333,17 +335,21 @@ export function CustomerDashboard({
 
   const availableCoins = loyalty?.pointsBalance ?? 0;
   const maxCoinsUsable = Math.min(
-    availableCoins,
-    Math.floor(cart.totalPayable),
+    Math.floor(availableCoins / 10) * 10,
+    Math.floor(cart.totalPayable) * 10,
   );
   const coinsApplied = useCoins
-    ? Math.min(Math.max(0, Math.floor(coinsToUseInput)), maxCoinsUsable)
+    ? Math.min(
+        Math.max(0, Math.floor(coinsToUseInput / 10) * 10),
+        maxCoinsUsable,
+      )
     : 0;
+  const coinsDiscount = coinsApplied / 10;
   const deliveryFeeTotal =
     checkoutMode === 'Delivery' ? cart.stores.length * 25 : 0;
   const netPayable = Math.max(
     0,
-    Math.round((cart.totalPayable + deliveryFeeTotal - coinsApplied) * 100) / 100,
+    Math.round((cart.totalPayable + deliveryFeeTotal - coinsDiscount) * 100) / 100,
   );
   const projectedEarnedCoins =
     netPayable < 50
@@ -510,7 +516,7 @@ export function CustomerDashboard({
         leftBadge={
           <div className="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-zinc-100 border border-zinc-200/80 text-[11px] font-medium text-zinc-700">
             <Zap className="w-3 h-3 text-emerald-600 fill-emerald-600 shrink-0" />
-            <span className="font-bold text-zinc-950">Quick</span>
+            <span className="font-bold text-zinc-950">{t.common.quick}</span>
             <span className="text-zinc-300">|</span>
             <MapPin className="w-3 h-3 text-zinc-500 shrink-0" />
             <span className="truncate max-w-[11rem]">
@@ -525,7 +531,7 @@ export function CustomerDashboard({
               <input
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder='Search "milk", "rice", "dolo"...'
+                placeholder={t.shop.searchPlaceholder}
                 className="w-full pl-8 pr-14 py-1.5 rounded-lg bg-zinc-100/80 border border-zinc-200/90 text-xs text-zinc-950 placeholder:text-zinc-400 focus:outline-none focus:bg-white focus:ring-2 focus:ring-emerald-500"
               />
               <div className="absolute right-1.5 top-1/2 -translate-y-1/2 flex items-center gap-1">
@@ -545,8 +551,8 @@ export function CustomerDashboard({
                     if (tab !== 'shop') setTab('shop');
                     setPhotoSearchOpen((prev) => !prev);
                   }}
-                  aria-label="Search by photo"
-                  title="Search by photo"
+                  aria-label={t.shop.photoSearchAria}
+                  title={t.shop.photoSearchAria}
                   className={`p-1 rounded-md transition-colors ${
                     photoSearchOpen
                       ? 'bg-emerald-600 text-white'
@@ -563,7 +569,7 @@ export function CustomerDashboard({
                 onClick={() => void handleSaveSearchTerm()}
                 className="px-2.5 py-1.5 rounded-lg border border-zinc-200 bg-white hover:bg-zinc-50 text-[11px] font-semibold text-zinc-700"
               >
-                Save
+                {t.shop.saveSearch}
               </button>
             )}
             <button
@@ -572,7 +578,7 @@ export function CustomerDashboard({
               className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-zinc-200 bg-white hover:bg-zinc-50 text-[11px] font-semibold text-zinc-800 shrink-0"
             >
               <Scale className="w-3.5 h-3.5 text-emerald-600" />
-              <span>Compare</span>
+              <span>{t.shop.compare}</span>
             </button>
           </div>
         }
@@ -604,10 +610,10 @@ export function CustomerDashboard({
               type="button"
               onClick={onLogout}
               className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-zinc-200 bg-white hover:bg-zinc-100 text-xs font-medium text-zinc-700 transition-colors"
-              title={`Logout (${user.name})`}
+              title={`${t.common.logout} (${user.name})`}
             >
               <LogOut className="w-3.5 h-3.5" />
-              <span className="hidden xl:inline">Logout</span>
+              <span className="hidden xl:inline">{t.common.logout}</span>
             </button>
           </>
         }
@@ -616,14 +622,14 @@ export function CustomerDashboard({
             <div className="max-w-7xl mx-auto px-3 sm:px-5 flex items-center gap-1 overflow-x-auto no-scrollbar">
               {(
                 [
-                  ['shop', 'Shop', ShoppingBasket],
-                  ['radar', 'Radar', Radar],
-                  ['deals', `Group Deals (${groupDeals.length})`, Users],
-                  ['saved', 'Promos & Saved', Bookmark],
-                  ['find', 'Find It For Me', Megaphone],
-                  ['orders', `Orders (${orders.length})`, ReceiptText],
-                  ['loyalty', 'Coins', Award],
-                  ['feedback', 'Feedback', MessageSquare],
+                  ['shop', t.customerNav.shop, ShoppingBasket],
+                  ['radar', t.customerNav.radar, Radar],
+                  ['deals', `${t.customerNav.deals} (${groupDeals.length})`, Users],
+                  ['saved', t.customerNav.saved, Bookmark],
+                  ['find', t.customerNav.find, Megaphone],
+                  ['orders', `${t.customerNav.orders} (${orders.length})`, ReceiptText],
+                  ['loyalty', t.customerNav.loyalty, Award],
+                  ['feedback', t.customerNav.feedback, MessageSquare],
                 ] as const
               ).map(([id, label, Icon]) => (
                 <button
@@ -665,7 +671,7 @@ export function CustomerDashboard({
                   }}
                   className="font-bold underline text-emerald-700"
                 >
-                  View Basket
+                  {t.common.viewBasket}
                 </button>
               )}
               <button
@@ -673,7 +679,7 @@ export function CustomerDashboard({
                 onClick={() => setToast(null)}
                 className="font-bold opacity-70 hover:opacity-100"
               >
-                Dismiss
+                {t.common.dismiss}
               </button>
             </div>
           </div>
@@ -687,7 +693,7 @@ export function CustomerDashboard({
               <input
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search groceries, pharma, shops..."
+                placeholder={t.shop.mobileSearchPlaceholder}
                 className="w-full pl-8 pr-8 py-2 rounded-lg bg-white border border-zinc-200 text-xs text-zinc-950 focus:outline-none focus:ring-2 focus:ring-emerald-500"
               />
               {search.trim() && (
@@ -722,7 +728,7 @@ export function CustomerDashboard({
               className="px-2.5 py-2 rounded-lg border border-zinc-200 bg-white text-xs font-semibold text-zinc-800 flex items-center gap-1"
             >
               <Scale className="w-3.5 h-3.5 text-emerald-600" />
-              <span className="hidden sm:inline">Compare</span>
+              <span className="hidden sm:inline">{t.shop.compare}</span>
             </button>
           </div>
         )}
@@ -757,7 +763,7 @@ export function CustomerDashboard({
                         : 'text-zinc-600 hover:bg-zinc-100 hover:text-zinc-950'
                     }`}
                   >
-                    {cat}
+                    {categoryLabel(cat)}
                   </button>
                 ))}
               </div>
@@ -778,10 +784,10 @@ export function CustomerDashboard({
                     }`}
                   >
                     {reg === 'All'
-                      ? 'All Regions'
+                      ? t.common.allRegions
                       : reg === 'Bangalore City'
-                        ? 'City'
-                        : 'Rural'}
+                        ? t.common.city
+                        : t.common.rural}
                   </button>
                 ))}
                 <select
@@ -790,7 +796,7 @@ export function CustomerDashboard({
                   aria-label="Filter by locality"
                   className="px-2 py-1 rounded-md border border-zinc-200 bg-zinc-50 text-[11px] font-semibold text-zinc-700 focus:outline-none focus:ring-2 focus:ring-emerald-500"
                 >
-                  <option value="All">All Areas</option>
+                  <option value="All">{t.common.allAreas}</option>
                   {localityOptions.map((loc) => (
                     <option key={loc} value={loc}>
                       {loc}
@@ -798,7 +804,7 @@ export function CustomerDashboard({
                   ))}
                 </select>
                 <span className="text-[11px] font-medium text-zinc-400 tabular-nums pl-1">
-                  {products.length} items
+                  {tf(t.common.itemsCount, { count: products.length })}
                 </span>
               </div>
             </div>
@@ -807,9 +813,9 @@ export function CustomerDashboard({
             {selectedStoreId ? (
               <div className="rounded-xl bg-emerald-50/80 border border-emerald-200 px-3 py-2 flex items-center justify-between gap-2">
                 <div className="text-xs truncate">
-                  <span className="text-emerald-700 font-semibold">Filtered Store: </span>
+                  <span className="text-emerald-700 font-semibold">{t.shop.filteredStore} </span>
                   <span className="font-bold text-zinc-950">
-                    {products[0]?.storeName ?? 'Selected Store'}
+                    {products[0]?.storeName ?? ''}
                   </span>
                 </div>
                 <button
@@ -817,7 +823,7 @@ export function CustomerDashboard({
                   onClick={() => setSelectedStoreId(null)}
                   className="px-2.5 py-1 rounded-lg bg-zinc-950 text-white text-[11px] font-bold shrink-0"
                 >
-                  Show All Shops
+                  {t.shop.showAllShops}
                 </button>
               </div>
             ) : (
@@ -826,7 +832,7 @@ export function CustomerDashboard({
                   <div className="flex flex-wrap items-center gap-2 min-w-0 text-xs">
                     <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-600 text-white text-[10px] font-bold shrink-0">
                       <Flame className="w-3 h-3" />
-                      Featured
+                      {t.shop.featuredBadge}
                     </span>
                     <span className="font-headline font-bold text-zinc-950 truncate">
                       {storeOfDay.name}
@@ -845,7 +851,7 @@ export function CustomerDashboard({
                     onClick={() => setSelectedStoreId(storeOfDay.id)}
                     className="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-[11px] font-bold shrink-0 transition-colors"
                   >
-                    Shop Store →
+                    {t.shop.shopStore}
                   </button>
                 </div>
               )
@@ -855,10 +861,10 @@ export function CustomerDashboard({
             {products.length === 0 ? (
               <div className="bg-white border border-zinc-200 rounded-xl p-8 text-center space-y-2.5">
                 <p className="font-headline font-bold text-base text-zinc-950">
-                  No matching items found nearby
+                  {t.shop.emptyTitle}
                 </p>
                 <p className="text-xs text-zinc-500">
-                  Clear filters or ask local shops directly with Find It For Me below.
+                  {t.shop.emptyDesc}
                 </p>
                 <button
                   type="button"
@@ -871,7 +877,7 @@ export function CustomerDashboard({
                   }}
                   className="px-3.5 py-1.5 rounded-lg bg-zinc-950 text-white text-xs font-semibold"
                 >
-                  Reset Filters
+                  {t.shop.resetFilters}
                 </button>
               </div>
             ) : (
@@ -893,7 +899,7 @@ export function CustomerDashboard({
                           />
                           {p.savingsAmount > 0 && (
                             <span className="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded bg-emerald-600 text-white text-[9px] font-bold tabular-nums shadow-sm">
-                              Save ₹{p.savingsAmount}
+                              {tf(t.common.saveAmount, { amount: p.savingsAmount })}
                             </span>
                           )}
                           <button
@@ -922,10 +928,10 @@ export function CustomerDashboard({
                             }`}
                           >
                             {p.isOutOfStock
-                              ? 'Out of Stock'
+                              ? t.common.outOfStock
                               : p.isLowStock
-                                ? `Low: ${p.availableStock}`
-                                : `${p.availableStock} left`}
+                                ? tf(t.common.lowCount, { count: p.availableStock })
+                                : tf(t.common.leftCount, { count: p.availableStock })}
                           </span>
                         </div>
 
@@ -946,7 +952,7 @@ export function CustomerDashboard({
                                   setCompareAnchor({ query: p.name, productId: p.id })
                                 }
                                 aria-label={`Compare ${p.name}`}
-                                title="Compare shops"
+                                title={t.shop.compareShopsTitle}
                                 className="p-1 rounded text-zinc-400 hover:bg-zinc-100 hover:text-emerald-700"
                               >
                                 <Scale className="w-3 h-3" />
@@ -956,7 +962,7 @@ export function CustomerDashboard({
                                   type="button"
                                   onClick={() => setCallStoreProduct(p)}
                                   aria-label={`Call ${p.storeName}`}
-                                  title={`Call ${p.storeName}`}
+                                  title={tf(t.shop.callStoreTitle, { store: p.storeName })}
                                   className="p-1 rounded text-zinc-400 hover:bg-zinc-100 hover:text-emerald-700"
                                 >
                                   <Phone className="w-3 h-3" />
@@ -986,7 +992,7 @@ export function CustomerDashboard({
                             disabled
                             className="px-2.5 py-1 rounded-lg bg-zinc-100 text-zinc-400 text-[11px] font-semibold cursor-not-allowed"
                           >
-                            Out
+                            {t.common.out}
                           </button>
                         ) : inCartQty > 0 ? (
                           <div className="flex items-center gap-1 rounded-lg bg-emerald-600 text-white px-1 py-0.5 shadow-sm">
@@ -1021,7 +1027,7 @@ export function CustomerDashboard({
                             onClick={() => handleAddToCart(p.id)}
                             className="px-3 py-1 rounded-lg border border-emerald-600 bg-emerald-50/70 hover:bg-emerald-600 text-emerald-700 hover:text-white text-xs font-bold transition-colors disabled:opacity-50"
                           >
-                            ADD
+                            {t.common.add}
                           </button>
                         )}
                       </div>
@@ -1039,20 +1045,20 @@ export function CustomerDashboard({
               <div className="flex items-center gap-2 shrink-0 px-1">
                 <Megaphone className="w-4 h-4 text-emerald-600" />
                 <span className="font-headline text-xs font-bold text-zinc-900">
-                  Missing an item?
+                  {t.shop.missingItem}
                 </span>
               </div>
               <input
                 value={quickFindText}
                 onChange={(e) => setQuickFindText(e.target.value)}
-                placeholder="Ask nearby stores (e.g. Idli Rice 10kg or 3-pin adapter)..."
+                placeholder={t.shop.quickFindPlaceholder}
                 className="flex-1 px-3 py-1.5 rounded-lg border border-zinc-200 bg-zinc-50 text-xs focus:outline-none focus:bg-white focus:ring-2 focus:ring-emerald-500"
               />
               <button
                 type="submit"
                 className="px-3.5 py-1.5 rounded-lg bg-zinc-950 hover:bg-zinc-800 text-white font-semibold text-xs shrink-0 transition-colors"
               >
-                Ask Local Shops
+                {t.shop.askLocalShops}
               </button>
             </form>
           </section>
@@ -1064,10 +1070,10 @@ export function CustomerDashboard({
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
               <div>
                 <h1 className="font-headline text-lg font-extrabold text-zinc-950">
-                  Nearby Stock Radar
+                  {t.shop.radarTitle}
                 </h1>
                 <p className="text-xs text-zinc-500">
-                  Real-time shelf inventory, prices, and walking distance across local shops.
+                  {t.shop.radarDesc}
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-1.5">
@@ -1082,7 +1088,11 @@ export function CustomerDashboard({
                         : 'bg-white border border-zinc-200 text-zinc-600 hover:bg-zinc-100'
                     }`}
                   >
-                    {reg === 'All' ? 'All' : reg === 'Bangalore City' ? 'City' : 'Rural'}
+                    {reg === 'All'
+                      ? t.common.all
+                      : reg === 'Bangalore City'
+                        ? t.common.city
+                        : t.common.rural}
                   </button>
                 ))}
                 <div className="relative w-56 hidden lg:block">
@@ -1090,7 +1100,7 @@ export function CustomerDashboard({
                   <input
                     value={search}
                     onChange={(e) => setSearch(e.target.value)}
-                    placeholder="Filter radar..."
+                    placeholder={t.shop.filterRadarPlaceholder}
                     className="w-full pl-8 pr-3 py-1 rounded-lg bg-white border border-zinc-200 text-xs"
                   />
                 </div>
@@ -1102,11 +1112,11 @@ export function CustomerDashboard({
                 <table className="w-full text-left text-xs">
                   <thead className="bg-zinc-50 border-b border-zinc-200 text-[11px] uppercase tracking-wide text-zinc-500">
                     <tr>
-                      <th className="px-4 py-2.5 font-semibold">Shop &amp; Distance</th>
-                      <th className="px-4 py-2.5 font-semibold">Item</th>
-                      <th className="px-4 py-2.5 font-semibold">Price</th>
-                      <th className="px-4 py-2.5 font-semibold">Stock</th>
-                      <th className="px-4 py-2.5 font-semibold text-right">Action</th>
+                      <th className="px-4 py-2.5 font-semibold">{t.shop.shopDistanceCol}</th>
+                      <th className="px-4 py-2.5 font-semibold">{t.shop.itemCol}</th>
+                      <th className="px-4 py-2.5 font-semibold">{t.shop.priceCol}</th>
+                      <th className="px-4 py-2.5 font-semibold">{t.shop.stockCol}</th>
+                      <th className="px-4 py-2.5 font-semibold text-right">{t.shop.actionCol}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-zinc-100">
@@ -1123,7 +1133,7 @@ export function CustomerDashboard({
                         <td className="px-4 py-2.5">
                           <p className="font-semibold text-zinc-900">{p.name}</p>
                           <p className="text-[11px] text-zinc-500">
-                            {p.variant} · {p.category}
+                            {p.variant} · {categoryLabel(p.category)}
                           </p>
                         </td>
                         <td className="px-4 py-2.5 tabular-nums">
@@ -1144,7 +1154,9 @@ export function CustomerDashboard({
                                   : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
                             }`}
                           >
-                            {p.isOutOfStock ? 'Out' : `${p.availableStock} left`}
+                            {p.isOutOfStock
+                              ? t.common.out
+                              : tf(t.common.leftCount, { count: p.availableStock })}
                           </span>
                         </td>
                         <td className="px-4 py-2.5 text-right">
@@ -1154,7 +1166,7 @@ export function CustomerDashboard({
                             onClick={() => handleAddToCart(p.id)}
                             className="px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold disabled:opacity-40"
                           >
-                            {p.isOutOfStock ? 'Out' : 'ADD'}
+                            {p.isOutOfStock ? t.common.out : t.common.add}
                           </button>
                         </td>
                       </tr>
@@ -1174,26 +1186,26 @@ export function CustomerDashboard({
               className="lg:col-span-4 bg-white border border-zinc-200/90 rounded-xl p-4 space-y-3 shadow-sm"
             >
               <h2 className="font-headline text-sm font-bold text-zinc-950">
-                Broadcast Local Enquiry
+                {t.findIt.title}
               </h2>
               <p className="text-xs text-zinc-500">
-                Ask nearby shops for unlisted or custom pack sizes.
+                {t.findIt.subtitle}
               </p>
               <div>
                 <label className="block text-[11px] font-semibold text-zinc-700 mb-1">
-                  Item Name
+                  {t.findIt.itemName}
                 </label>
                 <input
                   required
                   value={findName}
                   onChange={(e) => setFindName(e.target.value)}
-                  placeholder="e.g. Copper Bottle 1L or Cough Syrup"
+                  placeholder={t.findIt.itemPlaceholder}
                   className="w-full px-3 py-2 rounded-lg border border-zinc-200 bg-zinc-50 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500"
                 />
               </div>
               <div>
                 <label className="block text-[11px] font-semibold text-zinc-700 mb-1">
-                  Category
+                  {t.findIt.category}
                 </label>
                 <select
                   value={findCategory}
@@ -1202,20 +1214,20 @@ export function CustomerDashboard({
                 >
                   {CATEGORIES.filter((c) => c !== 'All').map((c) => (
                     <option key={c} value={c}>
-                      {c}
+                      {categoryLabel(c)}
                     </option>
                   ))}
                 </select>
               </div>
               <div>
                 <label className="block text-[11px] font-semibold text-zinc-700 mb-1">
-                  Notes
+                  {t.findIt.notes}
                 </label>
                 <textarea
                   rows={2}
                   value={findNotes}
                   onChange={(e) => setFindNotes(e.target.value)}
-                  placeholder="Brand, size, urgency..."
+                  placeholder={t.findIt.notesPlaceholder}
                   className="w-full px-3 py-2 rounded-lg border border-zinc-200 bg-zinc-50 text-xs"
                 />
               </div>
@@ -1223,17 +1235,17 @@ export function CustomerDashboard({
                 type="submit"
                 className="w-full py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-headline font-bold text-xs"
               >
-                Send to Nearby Shops
+                {t.findIt.submitBtn}
               </button>
             </form>
 
             <div className="lg:col-span-8 space-y-3">
               <h2 className="font-headline text-base font-bold text-zinc-950">
-                Your Enquiries &amp; Replies ({requests.length})
+                {tf(t.findIt.enquiriesTitle, { count: requests.length })}
               </h2>
               {requests.length === 0 ? (
                 <div className="bg-white border border-zinc-200 rounded-xl p-8 text-center text-xs text-zinc-500">
-                  No enquiries yet. Broadcast what you need on the left!
+                  {t.findIt.noEnquiries}
                 </div>
               ) : (
                 requests.map((req) => (
@@ -1247,7 +1259,7 @@ export function CustomerDashboard({
                           {req.itemName}
                         </h3>
                         <p className="text-[11px] text-zinc-500">
-                          {req.category} · {req.locality}
+                          {categoryLabel(req.category)} · {req.locality}
                           {req.notes ? ` · "${req.notes}"` : ''}
                         </p>
                       </div>
@@ -1258,13 +1270,13 @@ export function CustomerDashboard({
                             : 'bg-amber-50 text-amber-700 border border-amber-200'
                         }`}
                       >
-                        {req.status}
+                        {statusLabel(req.status)}
                       </span>
                     </div>
 
                     {req.replies.length === 0 ? (
                       <p className="text-xs text-zinc-500 bg-zinc-50 px-3 py-2 rounded-lg">
-                        Waiting for nearby shops to respond...
+                        {t.findIt.waitingReplies}
                       </p>
                     ) : (
                       <div className="space-y-2">
@@ -1285,7 +1297,7 @@ export function CustomerDashboard({
                                 </span>
                               </p>
                               <p className="text-[11px] text-zinc-600">
-                                {rep.message} · Qty:{' '}
+                                {rep.message} · {t.findIt.qtyLabel}{' '}
                                 <span className="font-semibold text-zinc-900 tabular-nums">
                                   {rep.availableQty}
                                 </span>
@@ -1298,7 +1310,7 @@ export function CustomerDashboard({
                               {rep.selectedByCustomer ? (
                                 <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-emerald-600 text-white text-[11px] font-bold">
                                   <CheckCircle2 className="w-3 h-3" />
-                                  Selected
+                                  {t.findIt.selected}
                                 </span>
                               ) : (
                                 <button
@@ -1306,7 +1318,7 @@ export function CustomerDashboard({
                                   onClick={() => handleSelectReply(req.id, rep.id)}
                                   className="px-2.5 py-1 rounded-md bg-zinc-950 hover:bg-zinc-800 text-white text-[11px] font-semibold"
                                 >
-                                  Select Quote
+                                  {t.findIt.selectQuote}
                                 </button>
                               )}
                             </div>
@@ -1325,11 +1337,11 @@ export function CustomerDashboard({
         {tab === 'orders' && (
           <section className="space-y-3.5">
             <h1 className="font-headline text-lg font-extrabold text-zinc-950">
-              My Orders ({orders.length})
+              {tf(t.orders.title, { count: orders.length })}
             </h1>
             {orders.length === 0 ? (
               <div className="bg-white border border-zinc-200 rounded-xl p-8 text-center text-xs text-zinc-500">
-                You haven&apos;t placed an order yet.
+                {t.orders.empty}
               </div>
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
@@ -1345,12 +1357,15 @@ export function CustomerDashboard({
                             {order.storeName}
                           </h2>
                           <p className="text-[11px] text-zinc-500 tabular-nums truncate">
-                            {order.orderCode} · {order.mode}
+                            {order.orderCode} · {order.mode === 'Pickup' ? t.common.pickup : t.common.delivery}
                           </p>
                           <p className="text-[10px] font-semibold text-emerald-700 mt-0.5 tabular-nums">
-                            {order.paymentMethod} ({order.paymentStatus})
+                            {paymentLabel(order.paymentMethod)} ({paymentLabel(order.paymentStatus)})
                             {order.coinsRedeemed > 0
-                              ? ` · -₹${order.coinsRedeemed} Coins`
+                              ? tf(t.orders.coinsUsedFormat, {
+                                  coins: order.coinsRedeemed,
+                                  discount: order.discountAmount,
+                                })
                               : ''}
                           </p>
                         </div>
@@ -1359,7 +1374,7 @@ export function CustomerDashboard({
                             ORDER_STATUS_BADGE[order.status]
                           }`}
                         >
-                          {order.status}
+                          {statusLabel(order.status)}
                         </span>
                       </div>
 
@@ -1380,7 +1395,7 @@ export function CustomerDashboard({
 
                     <div className="flex items-center justify-between pt-2 border-t border-zinc-100">
                       <div>
-                        <span className="text-[10px] text-zinc-400">Total Paid</span>
+                        <span className="text-[10px] text-zinc-400">{t.orders.totalPaid}</span>
                         <p className="font-headline text-base font-extrabold text-zinc-950 tabular-nums">
                           ₹{order.total}
                         </p>
@@ -1396,7 +1411,7 @@ export function CustomerDashboard({
                           onClick={() => handleCancelOrder(order.id)}
                           className="px-2.5 py-1 rounded-lg border border-rose-200 text-rose-600 hover:bg-rose-50 text-[11px] font-bold"
                         >
-                          Cancel
+                          {t.orders.cancelBtn}
                         </button>
                       )}
                     </div>
@@ -1418,7 +1433,7 @@ export function CustomerDashboard({
                   onClick={() => setVoucherBanner(null)}
                   className="underline"
                 >
-                  Close
+                  {t.common.close}
                 </button>
               </div>
             )}
@@ -1427,26 +1442,32 @@ export function CustomerDashboard({
               <div className="md:col-span-2 bg-zinc-950 text-white rounded-xl p-4 flex items-center justify-between border border-zinc-800">
                 <div>
                   <p className="text-[10px] uppercase tracking-wider text-zinc-400 font-semibold">
-                    Loyalty Coins (1 Coin = ₹1)
+                    {t.loyalty.bannerTitle}
                   </p>
                   <p className="font-headline text-2xl sm:text-3xl font-extrabold mt-0.5 tabular-nums">
-                    {loyalty.pointsBalance} Coins{' '}
-                    <span className="text-emerald-400">(₹{loyalty.pointsBalance})</span>
+                    {loyalty.pointsBalance} {t.loyalty.coinsSuffix}{' '}
+                    <span className="text-emerald-400">
+                      (₹
+                      {(loyalty.pointsBalance / 10).toFixed(
+                        loyalty.pointsBalance % 10 === 0 ? 0 : 1,
+                      )}
+                      )
+                    </span>
                   </p>
                   <p className="text-[11px] text-zinc-400 mt-1">
-                    Min ₹50 order = 1 Coin · ₹15,000+ single order = +100 Bonus
+                    {t.loyalty.rulesSummary}
                   </p>
                 </div>
                 <Award className="w-10 h-10 text-emerald-400 shrink-0" />
               </div>
               <div className="bg-white border border-zinc-200/90 rounded-xl p-4">
-                <p className="text-xs text-zinc-500 font-medium">Completed Spend</p>
+                <p className="text-xs text-zinc-500 font-medium">{t.loyalty.completedSpend}</p>
                 <p className="font-headline text-2xl font-bold text-zinc-950 mt-1 tabular-nums">
                   ₹{loyalty.completedSpend}
                 </p>
               </div>
               <div className="bg-white border border-zinc-200/90 rounded-xl p-4">
-                <p className="text-xs text-zinc-500 font-medium">Earned / Redeemed</p>
+                <p className="text-xs text-zinc-500 font-medium">{t.loyalty.earnedRedeemed}</p>
                 <p className="font-headline text-2xl font-bold text-zinc-950 mt-1 tabular-nums">
                   {loyalty.totalEarned} / {loyalty.totalRedeemed}
                 </p>
@@ -1459,15 +1480,16 @@ export function CustomerDashboard({
                 <div className="space-y-1">
                   <div className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-emerald-50 border border-emerald-200 text-emerald-700 text-[10px] font-bold">
                     <Gift className="w-3 h-3" />
-                    <span>Invite Friends · 200 Coins on 1st Order</span>
+                    <span>{t.loyalty.inviteBadge}</span>
                   </div>
                   <h2 className="font-headline text-sm sm:text-base font-bold text-zinc-950">
-                    Send Your Invite Code
+                    {t.loyalty.inviteTitle}
                   </h2>
                   <p className="text-xs text-zinc-500">
-                    New users who join with your code earn <strong>up to 200 Coins</strong> (full
-                    200 Coins on ₹200+) when their 1st order completes, and you earn{' '}
-                    <strong>+50 Coins</strong>!
+                    {t.loyalty.inviteDescBefore}{' '}
+                    <strong>{t.loyalty.inviteDescHighlight}</strong>{' '}
+                    {t.loyalty.inviteDescAfter}{' '}
+                    <strong>+50 {t.loyalty.coinsSuffix}</strong> (₹5)!
                   </p>
                 </div>
 
@@ -1486,7 +1508,9 @@ export function CustomerDashboard({
                       ) : (
                         <Copy className="w-3.5 h-3.5" />
                       )}
-                      <span>{copiedInvite === 'code' ? 'Copied' : 'Copy Code'}</span>
+                      <span>
+                        {copiedInvite === 'code' ? t.loyalty.copiedCodeBtn : t.loyalty.copyCodeBtn}
+                      </span>
                     </button>
                     <button
                       type="button"
@@ -1498,7 +1522,9 @@ export function CustomerDashboard({
                       ) : (
                         <Share2 className="w-3.5 h-3.5" />
                       )}
-                      <span>{copiedInvite === 'link' ? 'Invite Copied!' : 'Send Invite Link'}</span>
+                      <span>
+                        {copiedInvite === 'link' ? t.loyalty.copiedLinkBtn : t.loyalty.sendLinkBtn}
+                      </span>
                     </button>
                   </div>
                 )}
@@ -1506,19 +1532,26 @@ export function CustomerDashboard({
 
               {loyalty.receivedReferral && (
                 <div className="p-2.5 rounded-lg bg-emerald-50/70 border border-emerald-200 text-xs text-emerald-900">
-                  Joined via invite code <strong>{loyalty.receivedReferral.codeUsed}</strong> (from{' '}
-                  {loyalty.receivedReferral.referrerName}) · Status:{' '}
-                  <strong className="font-bold">{loyalty.receivedReferral.status}</strong>
+                  {t.loyalty.joinedVia}{' '}
+                  <strong>{loyalty.receivedReferral.codeUsed}</strong> ({t.loyalty.fromLabel}{' '}
+                  {loyalty.receivedReferral.referrerName}) · {t.loyalty.statusLabel}{' '}
+                  <strong className="font-bold">
+                    {statusLabel(loyalty.receivedReferral.status)}
+                  </strong>
                   {loyalty.receivedReferral.status === 'Awarded'
-                    ? ` (+${loyalty.receivedReferral.refereeBonusCoins} Coins credited!)`
-                    : ' — complete your 1st ₹200+ order to unlock +200 Coins'}
+                    ? tf(t.loyalty.awardedSuffix, {
+                        coins: loyalty.receivedReferral.refereeBonusCoins,
+                      })
+                    : t.loyalty.pendingSuffix}
                 </div>
               )}
 
               {loyalty.invitedReferrals.length > 0 && (
                 <div className="border-t border-zinc-100 pt-2.5">
                   <p className="text-[11px] font-semibold text-zinc-500 uppercase tracking-wide mb-1.5">
-                    Friends You Invited ({loyalty.invitedReferrals.length})
+                    {tf(t.loyalty.invitedFriendsTitle, {
+                      count: loyalty.invitedReferrals.length,
+                    })}
                   </p>
                   <ul className="divide-y divide-zinc-100 text-xs">
                     {loyalty.invitedReferrals.map((ref) => (
@@ -1535,10 +1568,12 @@ export function CustomerDashboard({
                                 : 'bg-zinc-100 text-zinc-600'
                             }`}
                           >
-                            {ref.status}
+                            {statusLabel(ref.status)}
                           </span>
                           <span className="font-bold text-emerald-700">
-                            {ref.status === 'Awarded' ? `+${ref.referrerBonusCoins} Coins` : 'Pending 1st order'}
+                            {ref.status === 'Awarded'
+                              ? `+${ref.referrerBonusCoins} ${t.loyalty.coinsSuffix}`
+                              : t.loyalty.pendingFirstOrder}
                           </span>
                         </div>
                       </li>
@@ -1550,7 +1585,7 @@ export function CustomerDashboard({
 
             <div>
               <h2 className="font-headline text-sm font-bold text-zinc-950 mb-2.5">
-                Redeem Local Vouchers
+                {t.loyalty.redeemTitle}
               </h2>
               <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                 {loyalty.rewards.map((rew) => {
@@ -1562,7 +1597,7 @@ export function CustomerDashboard({
                     >
                       <div>
                         <span className="inline-block px-2 py-0.5 rounded bg-amber-50 border border-amber-200 text-amber-800 text-[11px] font-bold tabular-nums mb-1.5">
-                          {rew.pointsCost} Coins (₹{rew.discountValue})
+                          {rew.pointsCost} {t.loyalty.coinsSuffix} (₹{rew.discountValue})
                         </span>
                         <h3 className="font-headline font-bold text-sm text-zinc-950">
                           {rew.title}
@@ -1576,8 +1611,10 @@ export function CustomerDashboard({
                         className="w-full py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold disabled:bg-zinc-100 disabled:text-zinc-400"
                       >
                         {canAfford
-                          ? 'Redeem Reward'
-                          : `Need ${rew.pointsCost - loyalty.pointsBalance} more pts`}
+                          ? t.loyalty.redeemBtn
+                          : tf(t.loyalty.needMoreCoins, {
+                              count: rew.pointsCost - loyalty.pointsBalance,
+                            })}
                       </button>
                     </div>
                   );
@@ -1587,7 +1624,7 @@ export function CustomerDashboard({
 
             <div className="bg-white border border-zinc-200/90 rounded-xl p-4">
               <h2 className="font-headline text-sm font-bold text-zinc-950 mb-2">
-                Points Ledger
+                {t.loyalty.ledgerTitle}
               </h2>
               {loyalty.ledger.length === 0 ? (
                 <p className="text-xs text-zinc-500">No transactions yet.</p>
@@ -1655,7 +1692,7 @@ export function CustomerDashboard({
         {tab === 'feedback' && (
           <section className="space-y-3">
             <h1 className="font-headline text-lg font-extrabold text-zinc-950">
-              Customer Experience Feedback
+              {t.feedback.customerTitle}
             </h1>
             <FeedbackSection
               role="customer"
@@ -1680,13 +1717,15 @@ export function CustomerDashboard({
             <div className="flex items-center gap-2 text-xs font-bold tabular-nums">
               <ShoppingBag className="w-4 h-4" />
               <span>
-                {cart.totalItems} {cart.totalItems === 1 ? 'item' : 'items'}
+                {cart.totalItems === 1
+                  ? t.shop.basketItemsOne
+                  : tf(t.shop.basketItemsMany, { count: cart.totalItems })}
               </span>
               <span className="text-emerald-200">|</span>
               <span>₹{cart.totalPayable}</span>
             </div>
             <span className="font-headline text-xs font-extrabold">
-              View Cart &amp; Pay →
+              {t.shop.viewCartPay}
             </span>
           </button>
         </div>

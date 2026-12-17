@@ -1,9 +1,22 @@
 import { Injectable } from '@nestjs/common';
 import { DatabaseService } from '../database/database.service';
-import type { AuthUser, Region } from '../common/types';
+import type { AuthUser, IndianLanguageCode, Region } from '../common/types';
 import { OrdersService } from '../orders/orders.service';
 import { ProductsService } from '../products/products.service';
 import { StoresService } from '../stores/stores.service';
+import {
+  CITY_KEYWORDS,
+  FEEDBACK_KEYWORDS,
+  getChatbotLocalePack,
+  LOYALTY_KEYWORDS,
+  NATIVE_PRODUCT_SYNONYMS,
+  ORDER_KEYWORDS,
+  PAYMENT_KEYWORDS,
+  PREDICT_KEYWORDS,
+  PRODUCT_LOOKUP_HINT_KEYWORDS,
+  RURAL_KEYWORDS,
+  STORE_QUERY_KEYWORDS,
+} from './chatbot-i18n.util';
 
 export interface ChatbotSuggestion {
   label: string;
@@ -95,11 +108,15 @@ export class ChatbotService {
     private readonly ordersService: OrdersService,
   ) {}
 
+  private hasKeyword(lowerText: string, keywords: readonly string[]): boolean {
+    return keywords.some((kw) => lowerText.includes(kw));
+  }
+
   private resolveRegionFilter(lower: string, explicitRegion?: Region | 'All'): Region | undefined {
-    if (lower.includes('rural') || lower.includes('devanahalli') || lower.includes('hoskote') || lower.includes('doddaballapur') || lower.includes('nelamangala')) {
+    if (this.hasKeyword(lower, RURAL_KEYWORDS)) {
       return 'Bengaluru Rural';
     }
-    if (lower.includes('city') || lower.includes('indiranagar') || lower.includes('koramangala') || lower.includes('jayanagar') || lower.includes('whitefield') || lower.includes('malleswaram')) {
+    if (this.hasKeyword(lower, CITY_KEYWORDS)) {
       return 'Bangalore City';
     }
     if (explicitRegion === 'Bangalore City' || explicitRegion === 'Bengaluru Rural') {
@@ -109,8 +126,13 @@ export class ChatbotService {
   }
 
   private extractSearchQuery(message: string): string {
-    const tokens = message
-      .toLowerCase()
+    const normalizedLower = message.toLowerCase();
+    for (const [nativeTerm, englishToken] of NATIVE_PRODUCT_SYNONYMS) {
+      if (normalizedLower.includes(nativeTerm.toLowerCase())) {
+        return englishToken;
+      }
+    }
+    const tokens = normalizedLower
       .replace(/[^a-z0-9\s]/g, ' ')
       .split(/\s+/)
       .filter((token) => token.length >= 2 && !SEARCH_STOP_WORDS.has(token));
@@ -121,34 +143,24 @@ export class ChatbotService {
     rawMessage: string,
     user: AuthUser | null,
     explicitRegion?: Region | 'All',
+    language: IndianLanguageCode = 'en-IN',
   ): Promise<ChatbotResponseView> {
     const trimmed = rawMessage.trim();
     const lower = trimmed.toLowerCase();
     const regionFilter = this.resolveRegionFilter(lower, explicitRegion);
+    const pack = getChatbotLocalePack(language);
+    const regionLabel = (region: Region) => pack.regions[region] ?? region;
+    const paymentLabel = (methodOrStatus: string) =>
+      pack.payments[methodOrStatus] ?? methodOrStatus;
+    const statusLabel = (status: string) => pack.statuses[status] ?? status;
 
     const defaultSuggestions: ChatbotSuggestion[] =
       user?.role === 'retailer'
-        ? [
-            { label: 'Next month prediction', query: 'What is my order prediction for next month?' },
-            { label: 'Low stock alert', query: 'Check low stock alerts in my store' },
-            { label: 'Feedback rating', query: 'What is our customer feedback rating?' },
-            { label: 'Payment options', query: 'What payment methods do customers have?' },
-          ]
-        : [
-            { label: 'Loyalty coins rule', query: 'How do Loyalty Coins work?' },
-            { label: 'Payment methods', query: 'What payment gateway options are supported?' },
-            { label: 'Bengaluru Rural shops', query: 'Show stores in Bengaluru Rural' },
-            { label: 'Find cold-pressed oil', query: 'Find cold-pressed oil in stock' },
-          ];
+        ? [...pack.retailerSuggestions]
+        : [...pack.guestSuggestions];
 
     // 1. Next-month order prediction & stock forecast
-    if (
-      lower.includes('predict') ||
-      lower.includes('forecast') ||
-      lower.includes('next month') ||
-      lower.includes('restock') ||
-      lower.includes('low stock')
-    ) {
+    if (this.hasKeyword(lower, PREDICT_KEYWORDS)) {
       if (user?.role === 'retailer') {
         const [prediction, inventory] = await Promise.all([
           this.ordersService.getRetailerPrediction(user.storeId),
@@ -157,21 +169,38 @@ export class ChatbotService {
         const lowItems = inventory.products
           .filter((item) => item.isLowStock || item.isOutOfStock)
           .slice(0, 3)
-          .map((item) => `${item.name} (${item.availableStock} avail)`);
+          .map(
+            (item) =>
+              `${item.name} ${pack.predictRetailerAvailSuffix(item.availableStock)}`,
+          );
         const restockSkus = prediction.skuForecasts
           .filter((sku) => sku.recommendedRestockQty > 0)
           .slice(0, 3)
-          .map((sku) => `${sku.productName}: order +${sku.recommendedRestockQty}`);
+          .map((sku) =>
+            language === 'en-IN'
+              ? `${sku.productName}: order +${sku.recommendedRestockQty}`
+              : `${sku.productName}: +${sku.recommendedRestockQty}`,
+          );
 
         return {
           reply: [
-            `Next Month Forecast for ${prediction.storeName}: **${prediction.predictedNextMonthOrders} projected orders** (confidence range ${prediction.confidenceMinOrders}–${prediction.confidenceMaxOrders}) worth **₹${prediction.predictedNextMonthRevenue.toLocaleString('en-IN')}** revenue (est. profit ₹${prediction.predictedNextMonthProfit.toLocaleString('en-IN')}).`,
-            `Top payment method: **${prediction.topPaymentMethod}** · Pickup share: **${prediction.pickupSharePercent}%**.`,
+            pack.predictRetailerHeader({
+              storeName: prediction.storeName,
+              orders: prediction.predictedNextMonthOrders,
+              min: prediction.confidenceMinOrders,
+              max: prediction.confidenceMaxOrders,
+              revenue: prediction.predictedNextMonthRevenue.toLocaleString('en-IN'),
+              profit: prediction.predictedNextMonthProfit.toLocaleString('en-IN'),
+            }),
+            pack.predictRetailerMix({
+              topPayment: paymentLabel(prediction.topPaymentMethod),
+              pickupPct: prediction.pickupSharePercent,
+            }),
             restockSkus.length > 0
-              ? `Recommended restocks: ${restockSkus.join('; ')}.`
+              ? pack.predictRetailerRestock(restockSkus.join('; '))
               : lowItems.length > 0
-                ? `Low stock items right now: ${lowItems.join(', ')}.`
-                : 'Your stock runway looks healthy for next month.',
+                ? pack.predictRetailerLow(lowItems.join(', '))
+                : pack.predictRetailerHealthy,
           ].join('\n\n'),
           suggestions: defaultSuggestions,
           matchedProducts: [],
@@ -179,22 +208,14 @@ export class ChatbotService {
       }
 
       return {
-        reply:
-          'Retailers on LOCALLOOP get an automated **Order Prediction for Next Month** report in the Merchant Portal, forecasting expected orders, projected revenue, top payment channel, and SKU-level restock quantities.',
+        reply: pack.predictGuestReply,
         suggestions: defaultSuggestions,
         matchedProducts: [],
       };
     }
 
     // 2. Loyalty coins rule & live balance
-    if (
-      lower.includes('coin') ||
-      lower.includes('loyalty') ||
-      lower.includes('point') ||
-      lower.includes('reward') ||
-      lower.includes('15000') ||
-      lower.includes('15,000')
-    ) {
+    if (this.hasKeyword(lower, LOYALTY_KEYWORDS)) {
       let balanceLine = '';
       if (user) {
         const balRes = await this.db.query<{ balance: string | number }>(
@@ -204,15 +225,16 @@ export class ChatbotService {
           [user.sub],
         );
         const coins = Number(balRes.rows[0]?.balance ?? 0);
-        balanceLine = `\n\nYour current balance: **${coins} Loyalty Coins** (worth **₹${coins}** in instant discount at checkout or in Loyalty Passport).`;
+        const coinValueRupees = Number((coins / 10).toFixed(2));
+        balanceLine = pack.coinsBalanceLine({ coins, rupees: coinValueRupees });
       }
 
       return {
         reply: [
-          'LOCALLOOP Loyalty Coins follow a clear value model:',
-          '• **Earn**: Minimum **₹50** order earns **1 Loyalty Coin** (1 coin per ₹50 spent; orders below ₹50 earn 0 coins).',
-          '• **High-Value Bonus**: Spending **₹15,000+** in a single order unlocks **+100 bonus Loyalty Coins** (for example, ₹15,000 earns 300 + 100 = **400 coins**).',
-          `• **Value**: **1 Loyalty Coin = ₹1** — apply coins directly at checkout or unlock reward vouchers.${balanceLine}`,
+          pack.coinsHeader,
+          pack.coinsEarnBullet,
+          pack.coinsBonusBullet,
+          `${pack.coinsValueBullet}${balanceLine}`,
         ].join('\n'),
         suggestions: defaultSuggestions,
         matchedProducts: [],
@@ -220,24 +242,15 @@ export class ChatbotService {
     }
 
     // 3. Payment gateway options
-    if (
-      lower.includes('payment') ||
-      lower.includes('gateway') ||
-      lower.includes('upi') ||
-      lower.includes('credit') ||
-      lower.includes('debit') ||
-      lower.includes('cod') ||
-      lower.includes('cash on delivery') ||
-      lower.includes('checkout')
-    ) {
+    if (this.hasKeyword(lower, PAYMENT_KEYWORDS)) {
       return {
         reply: [
-          'LOCALLOOP checkout supports 4 Payment Gateway methods:',
-          '• **Credit Card** (instant authorization with card verification)',
-          '• **Debit Card** (instant authorization via RuPay / Visa / Mastercard)',
-          '• **UPI** (GPay, PhonePe, Paytm, BHIM via UPI ID)',
-          '• **COD** (Cash on Delivery — marked Paid upon handoff completion)',
-          'You can also stack **Loyalty Coins (1 coin = ₹1)** on top of any payment method. Cancelled or rejected orders refund both the payment and any redeemed coins.',
+          pack.paymentHeader,
+          pack.paymentCreditBullet,
+          pack.paymentDebitBullet,
+          pack.paymentUpiBullet,
+          pack.paymentCodBullet,
+          pack.paymentFooter,
         ].join('\n'),
         suggestions: defaultSuggestions,
         matchedProducts: [],
@@ -245,27 +258,28 @@ export class ChatbotService {
     }
 
     // 4. Customer or retailer orders
-    if (
-      lower.includes('my order') ||
-      lower.includes('order status') ||
-      lower.includes('track order') ||
-      lower.includes('recent order')
-    ) {
+    if (this.hasKeyword(lower, ORDER_KEYWORDS)) {
       if (user?.role === 'customer') {
         const orders = await this.ordersService.getCustomerOrders(user.sub);
         if (orders.length === 0) {
           return {
-            reply: 'You have not placed any orders yet. Add local items from Bangalore City or Bengaluru Rural stores and choose your preferred payment method at checkout.',
+            reply: pack.ordersCustomerEmpty,
             suggestions: defaultSuggestions,
             matchedProducts: [],
           };
         }
-        const recentLines = orders.slice(0, 3).map(
-          (o) =>
-            `• **${o.orderCode}** (${o.storeName}) — ₹${o.total} via ${o.paymentMethod} (${o.paymentStatus}) · Status: **${o.status}**`,
+        const recentLines = orders.slice(0, 3).map((o) =>
+          pack.ordersCustomerLine({
+            code: o.orderCode,
+            storeName: o.storeName,
+            total: o.total,
+            method: paymentLabel(o.paymentMethod),
+            payStatus: paymentLabel(o.paymentStatus),
+            status: statusLabel(o.status),
+          }),
         );
         return {
-          reply: `Here are your latest ${Math.min(3, orders.length)} orders:\n${recentLines.join('\n')}`,
+          reply: `${pack.ordersCustomerHeader(Math.min(3, orders.length))}\n${recentLines.join('\n')}`,
           suggestions: defaultSuggestions,
           matchedProducts: [],
         };
@@ -274,53 +288,70 @@ export class ChatbotService {
         const summary = await this.ordersService.getRetailerOrders(user.storeId);
         const completedCount = summary.orders.filter((o) => o.status === 'Completed').length;
         return {
-          reply: `Store Order Summary: **${summary.orders.length} total orders**, **${summary.activeCount} active** in queue, **${completedCount} completed**, today's revenue **₹${summary.todayRevenue.toLocaleString('en-IN')}**, repeat customers **${summary.repeatCustomersCount}**.`,
+          reply: pack.ordersRetailerSummary({
+            total: summary.orders.length,
+            active: summary.activeCount,
+            completed: completedCount,
+            revenue: summary.todayRevenue.toLocaleString('en-IN'),
+            repeat: summary.repeatCustomersCount,
+          }),
           suggestions: defaultSuggestions,
           matchedProducts: [],
         };
       }
       return {
-        reply: 'Sign in as a Customer or Retailer to check your live orders, payment references, and delivery status.',
+        reply: pack.ordersGuestSignIn,
         suggestions: defaultSuggestions,
         matchedProducts: [],
       };
     }
 
     // 5. Feedback summary
-    if (lower.includes('feedback') || lower.includes('rating') || lower.includes('review')) {
+    if (this.hasKeyword(lower, FEEDBACK_KEYWORDS)) {
       const fbRes = await this.db.query<{ avg_rating: string | number | null; total_count: string | number }>(
         `SELECT ROUND(AVG(rating)::numeric, 1) AS avg_rating, COUNT(*)::int AS total_count FROM feedback`,
       );
       const avg = Number(fbRes.rows[0]?.avg_rating ?? 0);
       const count = Number(fbRes.rows[0]?.total_count ?? 0);
       return {
-        reply:
-          count > 0
-            ? `Community Feedback across Customers & Retailers averages **${avg} / 5 stars** from **${count} reviews**. Open the **Feedback** tab in either portal to share your own 1–5 star rating.`
-            : 'No community reviews have been posted yet. Open the **Feedback** tab in either the Customer or Retailer dashboard to submit the first rating.',
+        reply: count > 0 ? pack.feedbackWithReviews({ avg, count }) : pack.feedbackEmpty,
         suggestions: defaultSuggestions,
         matchedProducts: [],
       };
     }
 
     // 6. Stores & Bangalore City / Bengaluru Rural regions
-    const storeKeywords = ['store', 'shop', 'bangalore', 'bengaluru', 'rural', 'city', 'where', 'region', 'area', 'location'];
-    const isStoreQuery = storeKeywords.some((kw) => lower.includes(kw));
+    const isStoreQuery = this.hasKeyword(lower, STORE_QUERY_KEYWORDS);
     const searchQuery = this.extractSearchQuery(trimmed);
 
-    if (searchQuery.length >= 2 && (!isStoreQuery || lower.includes('find') || lower.includes('buy') || lower.includes('stock') || lower.includes('price'))) {
+    if (
+      searchQuery.length >= 2 &&
+      (!isStoreQuery || this.hasKeyword(lower, PRODUCT_LOOKUP_HINT_KEYWORDS))
+    ) {
       const matches = await this.productsService.listPublicProducts({
         search: searchQuery,
         region: regionFilter,
       });
       if (matches.length > 0) {
         const top = matches.slice(0, 4);
-        const lines = top.map(
-          (p) =>
-            `• **${p.name}** at ${p.storeName} (${p.storeRegion}) — **₹${p.price}** (${p.availableStock > 0 ? `${p.availableStock} in stock` : 'Out of stock'})`,
+        const lines = top.map((p) =>
+          pack.productsItemLine({
+            name: p.name,
+            storeName: p.storeName,
+            region: regionLabel(p.storeRegion),
+            price: p.price,
+            stockText:
+              p.availableStock > 0
+                ? pack.productsInStock(p.availableStock)
+                : pack.productsOutOfStock,
+          }),
         );
         return {
-          reply: `Found **${matches.length}** matching item${matches.length === 1 ? '' : 's'}${regionFilter ? ` in ${regionFilter}` : ''}:\n${lines.join('\n')}`,
+          reply: `${pack.productsFoundHeader({
+            count: matches.length,
+            pluralSuffix: matches.length === 1 ? '' : 's',
+            regionPhrase: regionFilter ? regionLabel(regionFilter) : '',
+          })}\n${lines.join('\n')}`,
           suggestions: defaultSuggestions,
           matchedProducts: top.map((p) => ({
             id: p.id,
@@ -341,12 +372,29 @@ export class ChatbotService {
       ]);
       const sampleStores = stores
         .slice(0, 5)
-        .map((s) => `• **${s.name}** (${s.region} · ${s.locality}) — ${s.productCount} items`)
+        .map((s) =>
+          pack.storesListLine({
+            name: s.name,
+            region: regionLabel(s.region),
+            locality: s.locality,
+            count: s.productCount,
+          }),
+        )
         .join('\n');
       return {
         reply: [
-          `LOCALLOOP operates **${summary.liveShopsCount} neighbourhood stores**: **${summary.bangaloreCityShops}** in **Bangalore City** and **${summary.bengaluruRuralShops}** in **Bengaluru Rural**.`,
-          stores.length > 0 ? `${regionFilter ? `Stores in ${regionFilter}` : 'Featured stores'}:\n${sampleStores}` : '',
+          pack.storesSummaryLine({
+            total: summary.liveShopsCount,
+            city: summary.bangaloreCityShops,
+            rural: summary.bengaluruRuralShops,
+          }),
+          stores.length > 0
+            ? `${
+                regionFilter
+                  ? pack.storesInRegionHeading(regionLabel(regionFilter))
+                  : pack.storesFeaturedHeading
+              }\n${sampleStores}`
+            : '',
         ]
           .filter(Boolean)
           .join('\n\n'),
@@ -363,12 +411,20 @@ export class ChatbotService {
       });
       if (matches.length > 0) {
         const top = matches.slice(0, 4);
-        const lines = top.map(
-          (p) =>
-            `• **${p.name}** at ${p.storeName} (${p.storeRegion}) — **₹${p.price}** (${p.availableStock > 0 ? `${p.availableStock} in stock` : 'Out of stock'})`,
+        const lines = top.map((p) =>
+          pack.productsItemLine({
+            name: p.name,
+            storeName: p.storeName,
+            region: regionLabel(p.storeRegion),
+            price: p.price,
+            stockText:
+              p.availableStock > 0
+                ? pack.productsInStock(p.availableStock)
+                : pack.productsOutOfStock,
+          }),
         );
         return {
-          reply: `Here is what is available nearby for "${searchQuery}":\n${lines.join('\n')}`,
+          reply: `${pack.productsFallbackHeader(searchQuery)}\n${lines.join('\n')}`,
           suggestions: defaultSuggestions,
           matchedProducts: top.map((p) => ({
             id: p.id,
@@ -381,7 +437,10 @@ export class ChatbotService {
         };
       }
       return {
-        reply: `I couldn't find live stock matching "${searchQuery}"${regionFilter ? ` in ${regionFilter}` : ''}. Try switching regions between Bangalore City and Bengaluru Rural or asking about Loyalty Coins, payment methods, or store locations.`,
+        reply: pack.productsNotFound({
+          searchQuery,
+          regionPhrase: regionFilter ? regionLabel(regionFilter) : '',
+        }),
         suggestions: defaultSuggestions,
         matchedProducts: [],
       };
@@ -390,7 +449,11 @@ export class ChatbotService {
     // 8. Greeting / default assistant prompt
     const summary = await this.storesService.getMarketplaceSummary();
     return {
-      reply: `Hello${user ? ` ${user.name}` : ''}! I am the LOCALLOOP Neighbourhood Assistant across **${summary.bangaloreCityShops} Bangalore City** and **${summary.bengaluruRuralShops} Bengaluru Rural** shops. Ask me to check product stock, explain Loyalty Coins (₹50 = 1 coin = ₹1; ₹15,000+ gives +100 bonus), list payment options (Credit Card, Debit Card, UPI, COD), track orders, or view next-month retailer forecasts.`,
+      reply: pack.defaultGreeting({
+        namePart: user ? ` ${user.name}` : '',
+        city: summary.bangaloreCityShops,
+        rural: summary.bengaluruRuralShops,
+      }),
       suggestions: defaultSuggestions,
       matchedProducts: [],
     };

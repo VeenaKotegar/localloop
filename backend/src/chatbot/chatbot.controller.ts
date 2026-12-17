@@ -34,6 +34,6 @@ export class ChatbotController {
     @Headers('authorization') authHeader?: string,
   ): Promise<ChatbotResponseView> {
     const user = await this.resolveOptionalUser(authHeader);
-    return this.chatbotService.respond(dto.message, user, dto.region);
+    return this.chatbotService.respond(dto.message, user, dto.region, dto.language);
   }
 }

@@ -50,8 +50,8 @@ export default {
         'outline-variant': '#D5D0BF',
       },
       fontFamily: {
-        headline: ['"Plus Jakarta Sans"', 'system-ui', '-apple-system', 'sans-serif'],
-        body: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+        headline: ['"Plus Jakarta Sans"', '"Nirmala UI"', '"Noto Sans"', 'system-ui', '-apple-system', 'sans-serif'],
+        body: ['Inter', '"Nirmala UI"', '"Noto Sans"', 'system-ui', '-apple-system', 'sans-serif'],
       },
       borderRadius: {
         xl: '0.75rem',

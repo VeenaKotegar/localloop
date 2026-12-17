@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Gift, ShoppingBasket, Store, X } from 'lucide-react';
 import { api, ApiError } from '../api/client';
+import { useI18n } from '../i18n';
 import type {
   AuthResponse,
   ReferralValidationView,
@@ -35,6 +36,7 @@ export function AuthModal({
   onClose,
   onSuccess,
 }: AuthModalProps) {
+  const { t, regionLabel, categoryLabel } = useI18n();
   const [role, setRole] = useState<UserRole>(initialRole);
   const [mode, setMode] = useState<'login' | 'register'>(initialMode);
   const [name, setName] = useState('');
@@ -139,13 +141,19 @@ export function AuthModal({
               <Store className="w-5 h-5 text-tertiary-container" />
             )}
             <h2 className="font-headline text-lg font-bold text-on-surface">
-              {mode === 'login' ? 'Sign In' : role === 'customer' ? 'Create Customer Account' : 'Register Neighbourhood Shop'}
+              {mode === 'login'
+                ? role === 'customer'
+                  ? t.auth.customerSignIn
+                  : t.auth.retailerSignIn
+                : role === 'customer'
+                  ? t.auth.customerSignUp
+                  : t.auth.retailerSignUp}
             </h2>
           </div>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close modal"
+            aria-label={t.common.close}
             className="p-1.5 rounded-lg text-on-surface-variant hover:bg-surface-container transition-colors"
           >
             <X className="w-5 h-5" />
@@ -164,7 +172,7 @@ export function AuthModal({
                   : 'text-on-surface-variant hover:text-on-surface'
               }`}
             >
-              Customer
+              {t.feedback.customerRole}
             </button>
             <button
               type="button"
@@ -175,14 +183,14 @@ export function AuthModal({
                   : 'text-on-surface-variant hover:text-on-surface'
               }`}
             >
-              Shop Owner
+              {t.feedback.shopOwnerRole}
             </button>
           </div>
 
           {/* Mode switch */}
           <div className="flex items-center justify-between text-xs">
             <span className="text-on-surface-variant">
-              {mode === 'login' ? 'New to LOCALLOOP?' : 'Already registered?'}
+              {mode === 'login' ? t.auth.signInTab : t.auth.registerTab}
             </span>
             <button
               type="button"
@@ -192,7 +200,7 @@ export function AuthModal({
               }}
               className="font-semibold text-primary-container hover:underline"
             >
-              {mode === 'login' ? 'Create an account' : 'Sign in instead'}
+              {mode === 'login' ? t.auth.registerTab : t.auth.signInTab}
             </button>
           </div>
 
@@ -205,13 +213,13 @@ export function AuthModal({
           {mode === 'register' && (
             <div>
               <label className="block text-xs font-semibold text-on-surface-variant mb-1">
-                Full Name
+                {t.auth.fullName}
               </label>
               <input
                 required
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                placeholder="e.g. Ananya Ramesh"
+                placeholder="Ananya Ramesh"
                 className="w-full px-3.5 py-2.5 rounded-lg border border-outline-variant bg-surface-container-lowest text-sm focus:outline-none focus:ring-2 focus:ring-primary-container"
               />
             </div>
@@ -220,7 +228,7 @@ export function AuthModal({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="block text-xs font-semibold text-on-surface-variant mb-1">
-                10-Digit Phone
+                {t.auth.phone}
               </label>
               <input
                 required
@@ -233,7 +241,7 @@ export function AuthModal({
             </div>
             <div>
               <label className="block text-xs font-semibold text-on-surface-variant mb-1">
-                4-12 Digit PIN
+                {t.auth.pinLabel}
               </label>
               <input
                 required
@@ -252,7 +260,7 @@ export function AuthModal({
             <>
               <div>
                 <label className="block text-xs font-semibold text-on-surface-variant mb-1">
-                  Bengaluru Service Region
+                  {t.auth.region}
                 </label>
                 <div className="grid grid-cols-2 gap-2">
                   {REGIONS.map((r) => (
@@ -266,7 +274,7 @@ export function AuthModal({
                           : 'border-outline-variant bg-surface-container-lowest text-on-surface-variant hover:bg-surface-container'
                       }`}
                     >
-                      {r}
+                      {regionLabel(r)}
                     </button>
                   ))}
                 </div>
@@ -274,7 +282,7 @@ export function AuthModal({
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-semibold text-on-surface-variant mb-1">
-                    Postal Pincode
+                    {t.auth.pincode}
                   </label>
                   <input
                     required
@@ -287,7 +295,7 @@ export function AuthModal({
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-on-surface-variant mb-1">
-                    Neighbourhood / Locality
+                    {t.auth.locality}
                   </label>
                   <input
                     required
@@ -303,12 +311,12 @@ export function AuthModal({
                 <div className="p-3 rounded-lg bg-secondary-container/40 border border-secondary-fixed-dim space-y-1.5">
                   <label className="flex items-center gap-1.5 text-xs font-semibold text-primary">
                     <Gift className="w-3.5 h-3.5 text-tertiary" />
-                    <span>Invite / Referral Code (optional — get up to 200 Coins on 1st order)</span>
+                    <span>{t.auth.inviteCodeLabel}</span>
                   </label>
                   <input
                     value={referralCode}
                     onChange={(e) => setReferralCode(e.target.value.toUpperCase())}
-                    placeholder="e.g. LOOP-KARTHIK"
+                    placeholder={t.auth.invitePlaceholder}
                     maxLength={32}
                     className="w-full px-3 py-2 rounded-lg border border-outline-variant bg-surface-container-lowest text-xs font-mono uppercase tracking-wide focus:outline-none focus:ring-2 focus:ring-primary-container"
                   />
@@ -329,7 +337,7 @@ export function AuthModal({
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
                       <label className="block text-xs font-semibold text-on-surface-variant mb-1">
-                        Shop Name
+                        {t.auth.shopName}
                       </label>
                       <input
                         required
@@ -341,7 +349,7 @@ export function AuthModal({
                     </div>
                     <div>
                       <label className="block text-xs font-semibold text-on-surface-variant mb-1">
-                        Category
+                        {t.auth.category}
                       </label>
                       <select
                         value={storeCategory}
@@ -350,7 +358,7 @@ export function AuthModal({
                       >
                         {CATEGORIES.map((c) => (
                           <option key={c} value={c}>
-                            {c}
+                            {categoryLabel(c)}
                           </option>
                         ))}
                       </select>
@@ -358,12 +366,12 @@ export function AuthModal({
                   </div>
                   <div>
                     <label className="block text-xs font-semibold text-on-surface-variant mb-1">
-                      Welcome Offer (optional)
+                      {t.retailer.offerBannerLabel}
                     </label>
                     <input
                       value={offer}
                       onChange={(e) => setOffer(e.target.value)}
-                      placeholder="e.g. 5% off morning staples"
+                      placeholder="5% off"
                       className="w-full px-3.5 py-2.5 rounded-lg border border-outline-variant bg-surface-container-lowest text-sm focus:outline-none focus:ring-2 focus:ring-primary-container"
                     />
                   </div>
@@ -374,10 +382,7 @@ export function AuthModal({
 
           {mode === 'login' && (
             <p className="text-[11px] text-on-surface-variant bg-surface-container-low px-3 py-2 rounded-lg">
-              Demo credentials: Customer <code className="font-semibold">9876500001</code> / PIN{' '}
-              <code className="font-semibold">1234</code> • Retailer{' '}
-              <code className="font-semibold">9876500002</code> / PIN{' '}
-              <code className="font-semibold">1234</code>
+              {t.auth.demoHint}
             </p>
           )}
 
@@ -387,12 +392,12 @@ export function AuthModal({
             className="w-full py-3 rounded-xl bg-primary-container hover:bg-primary text-on-primary font-headline font-bold text-sm transition-colors disabled:opacity-60"
           >
             {busy
-              ? 'Please wait...'
+              ? t.auth.submittingBtn
               : mode === 'login'
-              ? `Sign In as ${role === 'customer' ? 'Customer' : 'Shop Owner'}`
+              ? t.auth.signInBtn
               : role === 'customer'
-              ? 'Register & Start Shopping'
-              : 'Register Shop & Open Dashboard'}
+              ? t.auth.createCustomerBtn
+              : t.auth.createShopBtn}
           </button>
         </form>
       </div>

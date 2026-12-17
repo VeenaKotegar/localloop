@@ -1,5 +1,5 @@
 import { IsIn, IsNotEmpty, IsOptional, IsString, MaxLength } from 'class-validator';
-import type { Region } from '../common/types';
+import { INDIAN_LANGUAGE_CODES, type IndianLanguageCode, type Region } from '../common/types';
 
 export class ChatbotMessageDto {
   @IsString()
@@ -10,4 +10,8 @@ export class ChatbotMessageDto {
   @IsOptional()
   @IsIn(['All', 'Bangalore City', 'Bengaluru Rural'])
   region?: Region | 'All';
+
+  @IsOptional()
+  @IsIn(INDIAN_LANGUAGE_CODES)
+  language?: IndianLanguageCode;
 }

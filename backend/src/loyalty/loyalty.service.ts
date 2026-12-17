@@ -132,7 +132,7 @@ export class LoyaltyService {
       code: found.referral_code,
       referrerName: found.name,
       maxBonusCoins: 200,
-      message: `Valid invite from ${found.name} — earn up to 200 Coins (full 200 on ₹200+) on your 1st Completed order!`,
+      message: `Valid invite from ${found.name} — earn up to 200 Coins (worth ₹20 on ₹200+) on your 1st Completed order!`,
     };
   }
 

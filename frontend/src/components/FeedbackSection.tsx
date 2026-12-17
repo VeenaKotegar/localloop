@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { MessageSquarePlus, Star, CheckCircle2 } from 'lucide-react';
 import { api, ApiError } from '../api/client';
+import { useI18n } from '../i18n';
 import type { FeedbackCategory, FeedbackOverview, UserRole } from '../types';
 
 const FEEDBACK_CATEGORIES: readonly FeedbackCategory[] = [
@@ -26,6 +27,7 @@ export function FeedbackSection({
   onUpdated,
   slim = false,
 }: FeedbackSectionProps) {
+  const { t, tf, regionLabel, feedbackCategoryLabel } = useI18n();
   const [rating, setRating] = useState(5);
   const [category, setCategory] = useState<FeedbackCategory>(
     role === 'retailer' ? 'Retailer Tools' : 'Shopping Experience',
@@ -48,7 +50,7 @@ export function FeedbackSection({
       });
       onUpdated(updated);
       setComment('');
-      setSuccess('Thank you! Your feedback has been saved to LOCALLOOP.');
+      setSuccess(t.feedback.thankYou);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Unable to submit feedback');
     } finally {
@@ -77,10 +79,10 @@ export function FeedbackSection({
           </div>
           <div>
             <h3 className={`font-headline font-bold ${slim ? 'text-sm text-zinc-950' : 'text-lg text-on-surface'}`}>
-              {role === 'retailer' ? 'Retailer Feedback Form' : 'Customer Feedback Form'}
+              {role === 'retailer' ? t.feedback.retailerTitle : t.feedback.customerTitle}
             </h3>
             <p className={`text-xs ${slim ? 'text-zinc-500' : 'text-on-surface-variant'}`}>
-              Rate your experience across Bangalore City &amp; Bengaluru Rural
+              {t.feedback.subtitle}
             </p>
           </div>
         </div>
@@ -100,7 +102,7 @@ export function FeedbackSection({
 
           <div>
             <label className="block text-xs font-semibold text-on-surface-variant mb-2">
-              Rating ({rating} / 5)
+              {tf(t.feedback.ratingLabel, { rating })}
             </label>
             <div className="flex items-center gap-2">
               {[1, 2, 3, 4, 5].map((value) => (
@@ -125,7 +127,7 @@ export function FeedbackSection({
 
           <div>
             <label className="block text-xs font-semibold text-on-surface-variant mb-1">
-              Feedback Area
+              {t.feedback.areaLabel}
             </label>
             <select
               value={category}
@@ -134,7 +136,7 @@ export function FeedbackSection({
             >
               {FEEDBACK_CATEGORIES.map((c) => (
                 <option key={c} value={c}>
-                  {c}
+                  {t.feedbackCategories[c]}
                 </option>
               ))}
             </select>
@@ -142,7 +144,7 @@ export function FeedbackSection({
 
           <div>
             <label className="block text-xs font-semibold text-on-surface-variant mb-1">
-              Comments / Suggestions
+              {t.feedback.commentsLabel}
             </label>
             <textarea
               required
@@ -152,8 +154,8 @@ export function FeedbackSection({
               onChange={(e) => setComment(e.target.value)}
               placeholder={
                 role === 'retailer'
-                  ? 'Share thoughts on next-month order predictions, stock management, or payouts...'
-                  : 'Share thoughts on store availability, payment options, delivery, or loyalty coins...'
+                  ? t.feedback.placeholderRetailer
+                  : t.feedback.placeholderCustomer
               }
               className="w-full px-3.5 py-2.5 rounded-xl border border-outline-variant bg-surface text-sm focus:outline-none focus:ring-2 focus:ring-primary-container"
             />
@@ -168,7 +170,7 @@ export function FeedbackSection({
                 : 'bg-primary-container hover:bg-primary text-on-primary rounded-xl py-3'
             }`}
           >
-            {busy ? 'Submitting...' : 'Submit Feedback'}
+            {busy ? t.feedback.submittingBtn : t.feedback.submitBtn}
           </button>
         </form>
       </div>
@@ -183,7 +185,7 @@ export function FeedbackSection({
             }
           >
             <p className={`text-xs font-semibold ${slim ? 'text-zinc-500' : 'text-on-surface-variant'}`}>
-              Platform Rating
+              {t.feedback.platformRating}
             </p>
             <div className="mt-1 flex items-center gap-2">
               <span
@@ -204,7 +206,7 @@ export function FeedbackSection({
             }
           >
             <p className={`text-xs font-semibold ${slim ? 'text-zinc-500' : 'text-on-surface-variant'}`}>
-              Verified Reviews
+              {t.feedback.verifiedReviews}
             </p>
             <p
               className={`mt-1 font-headline text-2xl sm:text-3xl font-extrabold tabular-nums ${
@@ -224,11 +226,11 @@ export function FeedbackSection({
           }
         >
           <h4 className="font-headline font-bold text-base text-on-surface mb-4">
-            Community Pulse (Customers &amp; Shop Owners)
+            {t.feedback.communityPulse}
           </h4>
           {!overview || overview.recentFeedback.length === 0 ? (
             <p className="text-sm text-on-surface-variant">
-              No feedback submitted yet. Be the first to share your experience!
+              {t.feedback.noFeedback}
             </p>
           ) : (
             <div className="space-y-3 max-h-[26rem] overflow-y-auto pr-1">
@@ -249,10 +251,10 @@ export function FeedbackSection({
                             : 'bg-secondary-container text-primary-container'
                         }`}
                       >
-                        {entry.role === 'retailer' ? 'Shop Owner' : 'Customer'}
+                        {entry.role === 'retailer' ? t.feedback.shopOwnerRole : t.feedback.customerRole}
                       </span>
                       <span className="px-2 py-0.5 rounded-full bg-surface-container text-[11px] text-on-surface-variant">
-                        {entry.region}
+                        {regionLabel(entry.region)}
                       </span>
                     </div>
                     <div className="flex items-center gap-1 text-xs font-bold text-amber tabular-nums">
@@ -261,7 +263,7 @@ export function FeedbackSection({
                     </div>
                   </div>
                   <p className="text-[11px] font-semibold text-primary-container mb-1">
-                    {entry.category}
+                    {feedbackCategoryLabel(entry.category)}
                   </p>
                   <p className="text-xs text-on-surface-variant leading-relaxed">
                     {entry.comment}

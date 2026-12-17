@@ -9,7 +9,7 @@
 | REQ-05 | Live-DB Chatbot (`POST /api/chatbot/message`, `ChatbotWidget`) | Done | Phase 2 |
 | REQ-06 | Payment Gateway (`Credit Card`, `Debit Card`, `UPI`, `COD` + refunds) | Done | Phase 2 |
 | REQ-07 | Bangalore City & Bengaluru Rural registration + filters + 10-store seed | Done | Phase 2 |
-| REQ-08 | Progressive Loyalty Coins (`₹50 = 1 Coin = ₹1`, `₹15,000+ = +100` bonus, checkout redeem) | Done | Phase 2 |
+| REQ-08 | Progressive Loyalty Coins (`₹50 = 1 Coin`, `10 Coins = ₹1`, `₹15,000+ = +100` bonus, checkout & voucher redeem) | Done | Phase 2 |
 | REQ-09 | Retailer Order Prediction for Next Month (`GET /api/orders/prediction`) | Done | Phase 2 |
 | REQ-10 | Bilateral Feedback Form for Customer & Retailer (`GET/POST /api/feedback`) | Done | Phase 2 |
 | REQ-11 | Interactive Chrome DevTools desktop UI walkthrough | Pending (`DevToolsActivePort` required) | Phase 3 |
@@ -27,3 +27,5 @@
 | REQ-23 | Personal customer invite/referral code (`LOOP-...`), validation & Send Invite share card in Coins tab | Done | Phase 5 |
 | REQ-24 | Invite code & `?invite=` pre-fill during Customer Sign Up (`AuthModal`) and 1st-Order Cart (`CustomerCartDrawer`) | Done | Phase 5 |
 | REQ-25 | Atomic 1st-order `Completed` payout (`MIN(200, FLOOR(total))` up to 200 Coins for new user + `50` inviter coins, anti-self-referral & cancel safety) | Done | Phase 5 |
+| REQ-26 | `10 Loyalty Coins = ₹1` checkout multiples & starter voucher tiers (`100=₹10`, `250=₹25`, `500=₹50`) | Done | Phase 6 |
+| REQ-27 | Indian-only 11-language UI & `Ask LOCALLOOP` chatbot (`en-IN`, `kn`, `hi`, `ta`, `te`, `ml`, `mr`, `bn`, `gu`, `pa`, `or`) with strict `400` validation rejection of foreign codes | Done | Phase 6 |

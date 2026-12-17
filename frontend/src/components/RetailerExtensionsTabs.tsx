@@ -10,6 +10,7 @@ import {
   Users,
 } from 'lucide-react';
 import { api, ApiError, resolveMediaUrl } from '../api/client';
+import { useI18n } from '../i18n';
 import type {
   BillingSummary,
   BrandProfile,
@@ -58,6 +59,7 @@ export function RetailerBrandAndPromosTab({
   onRefresh,
   onToast,
 }: BrandAndPromosTabProps) {
+  const { t, regionLabel } = useI18n();
   const [brandName, setBrandName] = useState(brand?.name ?? '');
   const [brandDesc, setBrandDesc] = useState(brand?.description ?? '');
   const [brandCategory, setBrandCategory] = useState<StoreCategory>(
@@ -171,7 +173,7 @@ export function RetailerBrandAndPromosTab({
             <div className="flex items-center gap-2">
               <Building2 className="w-5 h-5 text-primary-container" />
               <h2 className="font-headline font-bold text-lg text-on-surface">
-                Brand Identity &amp; Branches
+                {t.retailer.brandIdentityTitle}
               </h2>
             </div>
             {brandLogo && (
@@ -276,8 +278,8 @@ export function RetailerBrandAndPromosTab({
                   onChange={(e) => setBranchRegion(e.target.value as Region)}
                   className="px-3 py-2 rounded-lg border border-outline-variant text-xs bg-surface"
                 >
-                  <option value="Bangalore City">Bangalore City</option>
-                  <option value="Bengaluru Rural">Bengaluru Rural</option>
+                  <option value="Bangalore City">{regionLabel('Bangalore City')}</option>
+                  <option value="Bengaluru Rural">{regionLabel('Bengaluru Rural')}</option>
                 </select>
                 <input
                   required
@@ -346,9 +348,9 @@ export function RetailerBrandAndPromosTab({
                 onChange={(e) => setTargetRegion(e.target.value as Region | 'All')}
                 className="px-3 py-2 rounded-lg border border-outline-variant text-xs bg-surface"
               >
-                <option value="Bangalore City">Bangalore City</option>
-                <option value="Bengaluru Rural">Bengaluru Rural</option>
-                <option value="All">All Bengaluru</option>
+                <option value="Bangalore City">{regionLabel('Bangalore City')}</option>
+                <option value="Bengaluru Rural">{regionLabel('Bengaluru Rural')}</option>
+                <option value="All">{regionLabel('All')}</option>
               </select>
               <input
                 value={targetLocality}
@@ -477,6 +479,7 @@ export function RetailerGroupDealsTab({
   onRefresh,
   onToast,
 }: RetailerGroupDealsTabProps) {
+  const { t, statusLabel } = useI18n();
   const [productId, setProductId] = useState(products[0]?.id ?? '');
   const [title, setTitle] = useState('');
   const [dealPrice, setDealPrice] = useState('');
@@ -524,7 +527,7 @@ export function RetailerGroupDealsTab({
         <div className="flex items-center gap-2">
           <Users className="w-5 h-5 text-primary-container" />
           <h2 className="font-headline font-bold text-lg text-on-surface">
-            Create Group Deal
+            {t.retailer.createDealTitle}
           </h2>
         </div>
         <select
@@ -586,7 +589,7 @@ export function RetailerGroupDealsTab({
                   : 'border border-outline-variant bg-surface'
               }`}
             >
-              {m}
+              {m === 'Pickup' ? t.common.pickup : t.common.delivery}
             </button>
           ))}
         </div>
@@ -596,7 +599,7 @@ export function RetailerGroupDealsTab({
           className="w-full py-2.5 rounded-xl bg-primary-container text-on-primary text-xs font-bold flex items-center justify-center gap-1.5"
         >
           <Plus className="w-4 h-4" />
-          <span>Publish Group Deal</span>
+          <span>{t.retailer.publishDealBtn}</span>
         </button>
       </form>
 
@@ -608,13 +611,14 @@ export function RetailerGroupDealsTab({
           >
             <div>
               <span className="px-2 py-0.5 rounded-full bg-secondary-container text-primary-container text-[11px] font-bold">
-                {d.status}
+                {statusLabel(d.status)}
               </span>
               <h3 className="font-headline font-bold text-base text-on-surface mt-1">
                 {d.title}
               </h3>
               <p className="text-xs text-on-surface-variant tabular-nums">
-                {d.productName} · ₹{d.dealPrice} (was ₹{d.normalPrice}) · Joined: {d.currentQty}/{d.minQty} min (max {d.maxQty})
+                {d.productName} · ₹{d.dealPrice} (₹{d.normalPrice}) · {d.currentQty}/{d.minQty} (
+                {t.extensions.maxFormat.replace('{max}', String(d.maxQty))})
               </p>
             </div>
             {d.status === 'Open' && (
@@ -628,7 +632,7 @@ export function RetailerGroupDealsTab({
                 }
                 className="px-3 py-1.5 rounded-lg border border-error text-error text-xs font-bold"
               >
-                Cancel Deal
+                {t.retailer.cancelDealBtn}
               </button>
             )}
           </div>
@@ -655,6 +659,7 @@ export function RetailerSubscriptionsAndBillingTab({
   onRefresh,
   onToast,
 }: SubscriptionsAndBillingTabProps) {
+  const { t, tf } = useI18n();
   const [busy, setBusy] = useState(false);
 
   async function handleSelectPlan(planCode: string, price: number) {
@@ -703,8 +708,10 @@ export function RetailerSubscriptionsAndBillingTab({
               <BadgeCheck className="w-5 h-5 text-primary-container" />
               <div>
                 <h2 className="font-headline font-bold text-lg text-on-surface">
-                  Current Plan: {subscriptionOverview.subscription.planName} (
-                  {subscriptionOverview.subscription.status})
+                  {tf(t.retailer.currentPlanTitle, {
+                    name: subscriptionOverview.subscription.planName,
+                    status: subscriptionOverview.subscription.status,
+                  })}
                 </h2>
                 <p className="text-xs text-on-surface-variant tabular-nums">
                   {subscriptionOverview.subscription.maxActivePromotions} Active Promotions ·{' '}
@@ -728,7 +735,7 @@ export function RetailerSubscriptionsAndBillingTab({
                   }
                   className="px-3.5 py-2 rounded-xl border border-outline-variant text-xs font-semibold hover:bg-surface-container"
                 >
-                  Cancel Renewal
+                  {t.retailer.cancelRenewalBtn}
                 </button>
               )}
           </div>
@@ -767,7 +774,7 @@ export function RetailerSubscriptionsAndBillingTab({
                     onClick={() => void handleSelectPlan(plan.code, plan.price)}
                     className="w-full py-2 rounded-lg bg-primary-container text-on-primary text-xs font-bold disabled:bg-surface-container disabled:text-on-surface-variant"
                   >
-                    {active ? 'Current Plan' : 'Select (Simulated)'}
+                    {active ? t.retailer.currentPlanBtn : t.retailer.selectSimulatedBtn}
                   </button>
                 </div>
               );
@@ -781,28 +788,30 @@ export function RetailerSubscriptionsAndBillingTab({
         <div className="space-y-4">
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
             <div className="bg-surface-container-lowest border border-outline-variant rounded-xl p-4">
-              <p className="text-xs text-on-surface-variant">Completed Order Gross</p>
+              <p className="text-xs text-on-surface-variant">{t.retailer.billingGross}</p>
               <p className="font-headline text-2xl font-bold text-on-surface mt-1 tabular-nums">
                 ₹{billingSummary.grossOrderValue}
               </p>
             </div>
             <div className="bg-surface-container-lowest border border-outline-variant rounded-xl p-4">
               <p className="text-xs text-on-surface-variant">
-                Commission ({billingSummary.commissionRatePercent}% on Delivery)
+                {tf(t.retailer.billingCommission, {
+                  rate: billingSummary.commissionRatePercent,
+                })}
               </p>
               <p className="font-headline text-2xl font-bold text-tertiary mt-1 tabular-nums">
                 ₹{billingSummary.totalCommission}
               </p>
             </div>
             <div className="bg-surface-container-lowest border border-outline-variant rounded-xl p-4">
-              <p className="text-xs text-on-surface-variant">Refunds / Adjustments</p>
+              <p className="text-xs text-on-surface-variant">{t.retailer.billingRefunds}</p>
               <p className="font-headline text-2xl font-bold text-error mt-1 tabular-nums">
                 ₹{billingSummary.totalRefunds}
               </p>
             </div>
             <div className="bg-primary-container text-on-primary rounded-xl p-4 flex items-center justify-between">
               <div>
-                <p className="text-xs text-primary-fixed">Unsettled Net Payout</p>
+                <p className="text-xs text-primary-fixed">{t.retailer.billingUnsettled}</p>
                 <p className="font-headline text-2xl font-extrabold mt-1 tabular-nums">
                   ₹{billingSummary.unsettledBalance}
                 </p>
@@ -813,7 +822,7 @@ export function RetailerSubscriptionsAndBillingTab({
 
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="font-headline font-bold text-base text-on-surface">
-              Immutable Commission &amp; Settlement Ledger ({ledger.length} entries · {statements.length} statements)
+              {ledger.length} · {statements.length}
             </h3>
             <button
               type="button"
@@ -822,7 +831,7 @@ export function RetailerSubscriptionsAndBillingTab({
               className="px-4 py-2 rounded-xl bg-primary-container text-on-primary text-xs font-bold flex items-center gap-1.5 disabled:opacity-50"
             >
               <CreditCard className="w-4 h-4" />
-              <span>Generate Simulated Settlement Statement</span>
+              <span>{t.retailer.generateStatementBtn}</span>
             </button>
           </div>
 

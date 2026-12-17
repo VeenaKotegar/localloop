@@ -12,6 +12,7 @@ import {
   X,
 } from 'lucide-react';
 import { api, ApiError } from '../api/client';
+import { useI18n } from '../i18n';
 import type {
   CartSummary,
   OrderMode,
@@ -102,6 +103,7 @@ export function CustomerCartDrawer({
   placingOrder,
   onPlaceOrder,
 }: CustomerCartDrawerProps) {
+  const { t, tf, paymentLabel } = useI18n();
   const [referralCheck, setReferralCheck] = useState<ReferralValidationView | null>(null);
   const [checkingCode, setCheckingCode] = useState(false);
 
@@ -109,6 +111,10 @@ export function CustomerCartDrawer({
 
   const estimatedInviteCoins =
     netPayable >= 200 ? 200 : Math.max(0, Math.floor(netPayable));
+  const estimatedInviteValue = (estimatedInviteCoins / 10).toFixed(
+    estimatedInviteCoins % 10 === 0 ? 0 : 1,
+  );
+  const coinsDiscount = coinsApplied / 10;
   const hasLinkedInvite = Boolean(
     receivedReferral && receivedReferral.status === 'Registered',
   );
@@ -127,7 +133,7 @@ export function CustomerCartDrawer({
         code: clean,
         referrerName: null,
         maxBonusCoins: 200,
-        message: 'You cannot apply your own invite code',
+        message: t.cart.ownCodeError,
       });
       return;
     }
@@ -167,11 +173,13 @@ export function CustomerCartDrawer({
             </span>
             <div>
               <h2 className="font-headline font-bold text-sm text-zinc-950">
-                Your Basket
+                {t.cart.title}
               </h2>
               <p className="text-[11px] text-zinc-500 tabular-nums">
-                {cart.totalItems} {cart.totalItems === 1 ? 'item' : 'items'} across{' '}
-                {cart.stores.length} {cart.stores.length === 1 ? 'shop' : 'shops'}
+                {cart.totalItems === 1
+                  ? t.shop.basketItemsOne
+                  : tf(t.shop.basketItemsMany, { count: cart.totalItems })}{' '}
+                · {cart.stores.length}
               </p>
             </div>
           </div>
@@ -179,7 +187,7 @@ export function CustomerCartDrawer({
             type="button"
             onClick={onClose}
             className="p-1.5 rounded-lg text-zinc-500 hover:bg-zinc-200/70 hover:text-zinc-950"
-            aria-label="Close cart"
+            aria-label={t.common.close}
           >
             <X className="w-4 h-4" />
           </button>
@@ -193,10 +201,10 @@ export function CustomerCartDrawer({
                 <ShoppingBag className="w-5 h-5" />
               </div>
               <p className="font-headline font-bold text-sm text-zinc-900">
-                Your basket is empty
+                {t.cart.emptyTitle}
               </p>
               <p className="text-xs text-zinc-500 max-w-xs mx-auto">
-                Tap + ADD on nearby shop items to build an instant pickup or delivery order.
+                {t.cart.emptyDesc}
               </p>
             </div>
           ) : (
@@ -285,7 +293,7 @@ export function CustomerCartDrawer({
                           : 'text-zinc-600 hover:text-zinc-900'
                       }`}
                     >
-                      {m === 'Pickup' ? 'Store Pickup' : 'Delivery (+₹25/shop)'}
+                      {m === 'Pickup' ? t.common.pickup : `${t.common.delivery} (+₹25)`}
                     </button>
                   ))}
                 </div>
@@ -294,7 +302,7 @@ export function CustomerCartDrawer({
                   <input
                     value={deliveryAddress}
                     onChange={(e) => onChangeDeliveryAddress(e.target.value)}
-                    placeholder="Door no, street, landmark..."
+                    placeholder={t.cart.addressPlaceholder}
                     className="w-full px-3 py-2 rounded-lg border border-zinc-200 bg-zinc-50 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500"
                   />
                 )}
@@ -306,19 +314,21 @@ export function CustomerCartDrawer({
                   <div className="flex items-center justify-between gap-2">
                     <span className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-900">
                       <Gift className="w-3.5 h-3.5 text-emerald-600" />
-                      <span>1st-Order Invite Bonus</span>
+                      <span>{t.cart.inviteTitle}</span>
                     </span>
                     <span className="px-2 py-0.5 rounded bg-emerald-600 text-white text-[10px] font-bold tabular-nums">
-                      Up to 200 Coins
+                      {t.cart.inviteUpTo}
                     </span>
                   </div>
 
                   {hasLinkedInvite && receivedReferral ? (
                     <p className="text-[11px] font-semibold text-emerald-800">
-                      Invite <code className="font-bold">{receivedReferral.codeUsed}</code> (from{' '}
-                      {receivedReferral.referrerName}) linked — earn{' '}
-                      <strong>+{estimatedInviteCoins} Coins</strong> on completion!
-                      {netPayable < 200 ? ' (Orders ₹200+ get full 200 Coins)' : ''}
+                      {t.loyalty.joinedVia}{' '}
+                      <code className="font-bold">{receivedReferral.codeUsed}</code> (
+                      {receivedReferral.referrerName}) —{' '}
+                      <strong>
+                        +{estimatedInviteCoins} {t.loyalty.coinsSuffix} (₹{estimatedInviteValue})
+                      </strong>
                     </p>
                   ) : (
                     <div className="space-y-1.5">
@@ -329,7 +339,7 @@ export function CustomerCartDrawer({
                             onChangeCheckoutReferralCode(e.target.value.toUpperCase());
                             setReferralCheck(null);
                           }}
-                          placeholder="Enter friend's invite code (e.g. LOOP-KARTHIK)"
+                          placeholder={t.cart.invitePlaceholder}
                           maxLength={32}
                           className="flex-1 px-2.5 py-1.5 rounded-lg border border-emerald-200 bg-white text-xs font-mono uppercase focus:outline-none focus:ring-2 focus:ring-emerald-500"
                         />
@@ -339,7 +349,7 @@ export function CustomerCartDrawer({
                           onClick={() => void handleCheckInvite()}
                           className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold disabled:opacity-50"
                         >
-                          {checkingCode ? '...' : 'Apply'}
+                          {checkingCode ? t.cart.checking : t.common.apply}
                         </button>
                       </div>
                       {referralCheck && (
@@ -349,7 +359,7 @@ export function CustomerCartDrawer({
                           }`}
                         >
                           {referralCheck.valid
-                            ? `Applied ${referralCheck.code} — +${estimatedInviteCoins} Coins on 1st Completed order!`
+                            ? `${referralCheck.code} — +${estimatedInviteCoins} ${t.loyalty.coinsSuffix} (₹${estimatedInviteValue})`
                             : referralCheck.message}
                         </p>
                       )}
@@ -366,33 +376,46 @@ export function CustomerCartDrawer({
                       <input
                         type="checkbox"
                         checked={useCoins}
+                        disabled={maxCoinsUsable < 10}
                         onChange={(e) => onToggleUseCoins(e.target.checked)}
-                        className="rounded border-zinc-300 text-emerald-600 focus:ring-emerald-500"
+                        className="rounded border-zinc-300 text-emerald-600 focus:ring-emerald-500 disabled:opacity-40"
                       />
                       <Coins className="w-3.5 h-3.5 text-amber-600" />
-                      <span>Use Loyalty Coins (1 Coin = ₹1)</span>
+                      <span>{t.cart.useCoinsLabel}</span>
                     </label>
                     <span className="text-[11px] font-bold text-amber-800 tabular-nums">
-                      {availableCoins} avail
+                      {tf(t.cart.availFormat, { count: availableCoins })}
                     </span>
                   </div>
-                  {useCoins && maxCoinsUsable > 0 && (
-                    <div className="space-y-1">
-                      <div className="flex items-center justify-between text-[11px] text-zinc-600 tabular-nums">
-                        <span>Apply coins:</span>
-                        <span className="font-bold text-emerald-700">
-                          {coinsApplied} Coins (-₹{coinsApplied})
-                        </span>
+                  {maxCoinsUsable < 10 ? (
+                    <p className="text-[11px] text-amber-800">
+                      {availableCoins < 10
+                        ? tf(t.cart.collectMoreCoins, { count: 10 - availableCoins })
+                        : t.cart.addMinItemCoins}
+                    </p>
+                  ) : (
+                    useCoins && (
+                      <div className="space-y-1">
+                        <div className="flex items-center justify-between text-[11px] text-zinc-600 tabular-nums">
+                          <span>{t.cart.applyCoinsStep}</span>
+                          <span className="font-bold text-emerald-700">
+                            {tf(t.cart.coinsDiscountFormat, {
+                              coins: coinsApplied,
+                              discount: coinsDiscount,
+                            })}
+                          </span>
+                        </div>
+                        <input
+                          type="range"
+                          min={0}
+                          max={maxCoinsUsable}
+                          step={10}
+                          value={coinsApplied}
+                          onChange={(e) => onChangeCoinsInput(Number(e.target.value))}
+                          className="w-full accent-emerald-600"
+                        />
                       </div>
-                      <input
-                        type="range"
-                        min={0}
-                        max={maxCoinsUsable}
-                        value={coinsApplied}
-                        onChange={(e) => onChangeCoinsInput(Number(e.target.value))}
-                        className="w-full accent-emerald-600"
-                      />
-                    </div>
+                    )
                   )}
                 </div>
               )}
@@ -400,7 +423,7 @@ export function CustomerCartDrawer({
               {/* Payment Gateway */}
               <div className="space-y-2">
                 <label className="block text-[11px] font-semibold uppercase tracking-wide text-zinc-500">
-                  Payment Method
+                  {t.cart.paymentMethodLabel}
                 </label>
                 <div className="grid grid-cols-2 gap-1.5">
                   {PAYMENT_METHODS.map((pm) => {
@@ -418,7 +441,7 @@ export function CustomerCartDrawer({
                         }`}
                       >
                         <Icon className="w-3.5 h-3.5 shrink-0" />
-                        <span>{pm}</span>
+                        <span>{paymentLabel(pm)}</span>
                       </button>
                     );
                   })}
@@ -428,7 +451,7 @@ export function CustomerCartDrawer({
                   <input
                     value={upiId}
                     onChange={(e) => onChangeUpiId(e.target.value)}
-                    placeholder="Enter UPI ID (e.g. name@okaxis)"
+                    placeholder={t.cart.upiPlaceholder}
                     className="w-full px-3 py-2 rounded-lg border border-zinc-200 bg-zinc-50 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500"
                   />
                 )}
@@ -439,7 +462,7 @@ export function CustomerCartDrawer({
                     <input
                       value={cardHolder}
                       onChange={(e) => onChangeCardHolder(e.target.value)}
-                      placeholder="Cardholder name"
+                      placeholder={t.cart.cardHolderPlaceholder}
                       className="w-full px-3 py-2 rounded-lg border border-zinc-200 bg-zinc-50 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500"
                     />
                     <div className="grid grid-cols-2 gap-2">
@@ -448,14 +471,14 @@ export function CustomerCartDrawer({
                         onChange={(e) =>
                           onChangeCardLast4(e.target.value.replace(/\D/g, '').slice(0, 4))
                         }
-                        placeholder="Last 4 digits"
+                        placeholder={t.cart.cardLast4Placeholder}
                         maxLength={4}
                         className="w-full px-3 py-2 rounded-lg border border-zinc-200 bg-zinc-50 text-xs tabular-nums focus:outline-none focus:ring-2 focus:ring-emerald-500"
                       />
                       <input
                         value={cardExpiry}
                         onChange={(e) => onChangeCardExpiry(e.target.value.slice(0, 5))}
-                        placeholder="MM/YY"
+                        placeholder={t.cart.cardExpiryPlaceholder}
                         maxLength={5}
                         className="w-full px-3 py-2 rounded-lg border border-zinc-200 bg-zinc-50 text-xs tabular-nums focus:outline-none focus:ring-2 focus:ring-emerald-500"
                       />
@@ -478,24 +501,24 @@ export function CustomerCartDrawer({
           <div className="p-4 border-t border-zinc-200 bg-zinc-50/90 space-y-2.5">
             <div className="space-y-1 text-xs">
               <div className="flex justify-between text-zinc-600 tabular-nums">
-                <span>Items total</span>
+                <span>{t.cart.itemsTotal}</span>
                 <span>₹{cart.totalPayable}</span>
               </div>
               {deliveryFeeTotal > 0 && (
                 <div className="flex justify-between text-zinc-600 tabular-nums">
-                  <span>Delivery fee ({cart.stores.length} shop)</span>
+                  <span>{tf(t.cart.deliveryFee, { count: cart.stores.length })}</span>
                   <span>+₹{deliveryFeeTotal}</span>
                 </div>
               )}
               {coinsApplied > 0 && (
                 <div className="flex justify-between text-emerald-700 font-semibold tabular-nums">
-                  <span>Loyalty discount ({coinsApplied} Coins)</span>
-                  <span>-₹{coinsApplied}</span>
+                  <span>{tf(t.cart.loyaltyDiscount, { count: coinsApplied })}</span>
+                  <span>-₹{coinsDiscount}</span>
                 </div>
               )}
               <div className="flex items-center justify-between pt-1 border-t border-zinc-200/80">
                 <span className="font-semibold text-zinc-900">
-                  Net Payable ({paymentMethod})
+                  {tf(t.cart.netPayable, { method: paymentLabel(paymentMethod) })}
                 </span>
                 <span className="font-headline text-lg font-extrabold text-zinc-950 tabular-nums">
                   ₹{netPayable}
@@ -503,12 +526,12 @@ export function CustomerCartDrawer({
               </div>
               <p className="text-[11px] text-amber-700 font-medium tabular-nums">
                 {projectedEarnedCoins > 0
-                  ? `Earn +${projectedEarnedCoins} Loyalty Coins on completion${
-                      netPayable >= 15000 ? ' (+100 Bonus!)' : ''
+                  ? `${tf(t.cart.earnSummary, { coins: projectedEarnedCoins })}${
+                      netPayable >= 15000 ? t.cart.bonusTag : ''
                     }`
-                  : 'Spend ₹50+ to earn Loyalty Coins (₹50 = 1 Coin)'}
+                  : t.cart.spendMinToEarn}
                 {hasAppliedInvite && estimatedInviteCoins > 0
-                  ? ` + ${estimatedInviteCoins} Invite Bonus!`
+                  ? tf(t.cart.inviteBonusSuffix, { coins: estimatedInviteCoins })
                   : ''}
               </p>
             </div>
@@ -520,10 +543,13 @@ export function CustomerCartDrawer({
               className="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-headline font-bold text-sm transition-colors disabled:opacity-60"
             >
               {placingOrder
-                ? `Authorizing ${paymentMethod}...`
+                ? tf(t.cart.authorizing, { method: paymentLabel(paymentMethod) })
                 : paymentMethod === 'COD'
-                  ? `Place COD Order · ₹${netPayable} →`
-                  : `Pay ₹${netPayable} via ${paymentMethod} →`}
+                  ? tf(t.cart.placeCodBtn, { amount: netPayable })
+                  : tf(t.cart.payViaBtn, {
+                      amount: netPayable,
+                      method: paymentLabel(paymentMethod),
+                    })}
             </button>
           </div>
         )}

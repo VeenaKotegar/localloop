@@ -1,4 +1,6 @@
-import type { ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Check, ChevronDown, Languages } from 'lucide-react';
+import { useI18n } from '../i18n';
 
 interface BrandHeaderProps {
   rightSlot?: ReactNode;
@@ -23,6 +25,119 @@ export function InfinityLogoMark({ className = 'w-5 h-5' }: { className?: string
     >
       <path d="M18.178 8c5.096 0 5.096 8 0 8-5.095 0-7.133-8-12.739-8-4.585 0-4.585 8 0 8 5.606 0 7.644-8 12.74-8z" />
     </svg>
+  );
+}
+
+export function LanguageSwitcher({ slim = false }: { slim?: boolean }) {
+  const { lang, languageMeta, languages, setLang, t } = useI18n();
+  const [open, setOpen] = useState(false);
+  const containerRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    function handleOutside(event: MouseEvent) {
+      if (
+        containerRef.current &&
+        event.target instanceof Node &&
+        !containerRef.current.contains(event.target)
+      ) {
+        setOpen(false);
+      }
+    }
+    function handleEscape(event: KeyboardEvent) {
+      if (event.key === 'Escape') {
+        setOpen(false);
+      }
+    }
+    document.addEventListener('mousedown', handleOutside);
+    document.addEventListener('keydown', handleEscape);
+    return () => {
+      document.removeEventListener('mousedown', handleOutside);
+      document.removeEventListener('keydown', handleEscape);
+    };
+  }, [open]);
+
+  return (
+    <div ref={containerRef} className="relative">
+      <button
+        type="button"
+        onClick={() => setOpen((prev) => !prev)}
+        aria-label={t.common.languageLabel}
+        aria-expanded={open}
+        className={
+          slim
+            ? 'inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-zinc-200 bg-white hover:bg-zinc-50 text-xs font-semibold text-zinc-700 transition-colors'
+            : 'inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-outline-variant bg-surface-container-lowest hover:bg-surface-container text-xs font-semibold text-on-surface transition-colors'
+        }
+      >
+        <Languages className={`w-3.5 h-3.5 ${slim ? 'text-emerald-600' : 'text-primary-container'}`} />
+        <span className="max-w-[5.5rem] truncate">{languageMeta.nativeName}</span>
+        <ChevronDown className="w-3 h-3 opacity-60" />
+      </button>
+
+      {open && (
+        <div
+          role="menu"
+          aria-label={t.common.indianLanguagesOnly}
+          className={
+            slim
+              ? 'absolute right-0 mt-1.5 w-64 rounded-xl bg-white border border-zinc-200 shadow-xl py-1.5 z-50'
+              : 'absolute right-0 mt-1.5 w-64 rounded-xl bg-surface-container-lowest border border-outline-variant shadow-xl py-1.5 z-50'
+          }
+        >
+          <div
+            className={`px-3 py-1.5 border-b flex items-center justify-between text-[10px] font-bold uppercase tracking-wider ${
+              slim
+                ? 'border-zinc-100 text-emerald-700'
+                : 'border-outline-variant/60 text-primary-container'
+            }`}
+          >
+            <span>{t.common.indianLanguagesOnly}</span>
+            <span className="opacity-70">{languages.length}</span>
+          </div>
+          <div className="max-h-72 overflow-y-auto py-1">
+            {languages.map((option) => {
+              const selected = option.code === lang;
+              return (
+                <button
+                  key={option.code}
+                  type="button"
+                  role="menuitemradio"
+                  aria-checked={selected}
+                  onClick={() => {
+                    setLang(option.code);
+                    setOpen(false);
+                  }}
+                  className={`w-full px-3 py-2 text-left flex items-center justify-between gap-2 text-xs transition-colors ${
+                    selected
+                      ? slim
+                        ? 'bg-emerald-50 text-emerald-800 font-bold'
+                        : 'bg-secondary-container/70 text-primary font-bold'
+                      : slim
+                        ? 'text-zinc-700 hover:bg-zinc-50'
+                        : 'text-on-surface hover:bg-surface-container-low'
+                  }`}
+                >
+                  <div className="min-w-0">
+                    <p className="truncate font-semibold">{option.nativeName}</p>
+                    <p className="text-[10px] opacity-70 truncate">
+                      {option.englishName} · {option.regionLabel}
+                    </p>
+                  </div>
+                  {selected && (
+                    <Check
+                      className={`w-3.5 h-3.5 shrink-0 ${
+                        slim ? 'text-emerald-600' : 'text-primary-container'
+                      }`}
+                    />
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -79,7 +194,10 @@ export function BrandHeader({
           {leftBadge}
         </div>
         {centerSlot}
-        <div className="flex items-center gap-2">{rightSlot}</div>
+        <div className="flex items-center gap-2">
+          <LanguageSwitcher slim={isSlim} />
+          {rightSlot}
+        </div>
       </div>
       {subNav}
     </header>
@@ -87,6 +205,8 @@ export function BrandHeader({
 }
 
 export function BrandFooter({ slim = false }: { slim?: boolean }) {
+  const { t } = useI18n();
+
   if (slim) {
     return (
       <footer className="border-t border-zinc-200/80 bg-white mt-8 pb-20 sm:pb-6">
@@ -94,12 +214,12 @@ export function BrandFooter({ slim = false }: { slim?: boolean }) {
           <div className="flex items-center gap-1.5 font-medium">
             <InfinityLogoMark className="w-3.5 h-3.5 text-emerald-600" />
             <span className="font-headline font-bold text-zinc-900">LOCALLOOP</span>
-            <span>© 2026 Neighbourhood Quick Commerce</span>
+            <span>{t.footer.quickCommerce}</span>
           </div>
           <div className="flex items-center gap-3">
-            <span>Demo Environment • Simulated Checkout</span>
+            <span>{t.footer.demoNote}</span>
             <span className="text-zinc-300">•</span>
-            <span>NestJS + PostgreSQL / Supabase</span>
+            <span>{t.footer.stackNote}</span>
           </div>
         </div>
       </footer>
@@ -112,12 +232,12 @@ export function BrandFooter({ slim = false }: { slim?: boolean }) {
         <div className="flex items-center gap-2 font-medium">
           <InfinityLogoMark className="w-4 h-4 text-primary-container" />
           <span className="font-headline font-bold text-primary">LOCALLOOP</span>
-          <span>© 2026 Connecting local neighbourhoods</span>
+          <span>{t.footer.connecting}</span>
         </div>
         <div className="flex items-center gap-4">
-          <span>Demo Environment • Simulated Checkout</span>
+          <span>{t.footer.demoNote}</span>
           <span className="text-outline-variant">•</span>
-          <span>NestJS + PostgreSQL / Supabase</span>
+          <span>{t.footer.stackNote}</span>
         </div>
       </div>
     </footer>

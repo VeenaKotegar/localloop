@@ -16,6 +16,10 @@ import type {
   Region,
 } from '../common/types';
 import { validateAndAuthorizePayment } from '../orders/payment.util';
+import {
+  resolveCoinRedemption,
+  validateRequestedCoinBlock,
+} from '../common/loyalty.util';
 import { SubscriptionsService } from '../subscriptions/subscriptions.service';
 import {
   CheckoutGroupDealDto,
@@ -504,7 +508,7 @@ export class GroupDealsService {
   ): Promise<{ orderId: string; orderCode: string; total: number }> {
     const paymentMethod: PaymentMethod = dto.paymentMethod ?? 'COD';
     const paymentAuth = validateAndAuthorizePayment(paymentMethod, dto.paymentDetails);
-    const requestedCoins = Math.max(0, Math.floor(dto.coinsToUse ?? 0));
+    const requestedCoins = validateRequestedCoinBlock(dto.coinsToUse ?? 0);
 
     return this.db.transaction(async (tx) => {
       await this.expirePastDeals(tx);
@@ -582,6 +586,7 @@ export class GroupDealsService {
       const gross = Math.round(unitDealPrice * Number(part.qty) * 100) / 100;
 
       let coinsApplied = 0;
+      let discountRupees = 0;
       if (requestedCoins > 0) {
         await tx.query('SELECT id FROM profiles WHERE id = $1 FOR UPDATE', [customer.sub]);
         const balRes = await tx.query<{ balance: string | number }>(
@@ -589,10 +594,9 @@ export class GroupDealsService {
           [customer.sub],
         );
         const bal = Number(balRes.rows[0]?.balance ?? 0);
-        if (bal < requestedCoins) {
-          throw new ConflictException(`Insufficient Loyalty Coins: requested ${requestedCoins}, available ${bal}`);
-        }
-        coinsApplied = Math.min(requestedCoins, Math.floor(gross));
+        const resolved = resolveCoinRedemption(requestedCoins, bal, gross);
+        coinsApplied = resolved.coinsApplied;
+        discountRupees = resolved.discountRupees;
       }
 
       let deliveryFee = 0;
@@ -603,7 +607,10 @@ export class GroupDealsService {
         deliveryFee = Number(setRes.rows[0]?.delivery_base_fee ?? 25);
       }
 
-      const total = Math.max(0, Math.round((gross + deliveryFee - coinsApplied) * 100) / 100);
+      const total = Math.max(
+        0,
+        Math.round((gross + deliveryFee - discountRupees) * 100) / 100,
+      );
       const addressText =
         deal.mode === 'Pickup'
           ? dto.address?.trim() || `Group Deal Counter Pickup (${customer.locality})`
@@ -622,7 +629,7 @@ export class GroupDealsService {
           deal.store_id,
           customer.sub,
           total,
-          coinsApplied,
+          discountRupees,
           coinsApplied,
           deliveryFee,
           deal.mode,
@@ -649,7 +656,7 @@ export class GroupDealsService {
             customer.sub,
             orderId,
             -coinsApplied,
-            `Applied ${coinsApplied} Loyalty Coins on Group Deal Order ${orderCode}`,
+            `Applied ${coinsApplied} Loyalty Coins (₹${discountRupees} off) on Group Deal Order ${orderCode}`,
           ],
         );
       }

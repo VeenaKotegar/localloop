@@ -34,6 +34,6 @@ Workspace rule file for **LOCALLOOP** (*NestJS REST API + React Vite Tailwind Fr
 5. **Loyalty & Region Domain Rules**:
    - Regions are strictly `'Bangalore City' | 'Bengaluru Rural'`.
    - Payment methods are strictly `'Credit Card' | 'Debit Card' | 'COD' | 'UPI'`.
-   - Loyalty Coins: `0` coins under `₹50`, `Math.floor(total / 50)` for `>= ₹50` (`₹50 = 1 Coin`), `+100` bonus coins on single orders `>= ₹15,000`, `1 Loyalty Coin = ₹1`.
+   - Loyalty Coins: `0` coins under `₹50`, `Math.floor(total / 50)` for `>= ₹50` (`₹50 = 1 Coin`), `+100` bonus coins on single orders `>= ₹15,000`, `10 Loyalty Coins = ₹1` (redeemed in multiples of `10` Coins).
 6. **Secret Safety**:
    - Never read into commits or expose `backend/.env`, database passwords, JWT secrets, Supabase `service_role` keys, or GitHub PAT tokens in tracked files or git remotes.

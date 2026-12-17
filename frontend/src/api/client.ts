@@ -10,6 +10,7 @@ import type {
   FeedbackOverview,
   FindRequest,
   GroupDeal,
+  IndianLanguageCode,
   LocationsCatalog,
   LoyaltyPassport,
   MarketplaceSummary,
@@ -403,7 +404,11 @@ export const api = {
       body: JSON.stringify(payload),
     }),
 
-  askChatbot: (payload: { message: string; region?: Region | 'All' }) =>
+  askChatbot: (payload: {
+    message: string;
+    region?: Region | 'All';
+    language?: IndianLanguageCode;
+  }) =>
     requestJson<ChatbotResponse>('/api/chatbot/message', {
       method: 'POST',
       body: JSON.stringify(payload),

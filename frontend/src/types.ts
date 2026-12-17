@@ -1,5 +1,18 @@
 export type UserRole = 'retailer' | 'customer';
 
+export type IndianLanguageCode =
+  | 'en-IN'
+  | 'kn'
+  | 'hi'
+  | 'ta'
+  | 'te'
+  | 'ml'
+  | 'mr'
+  | 'bn'
+  | 'gu'
+  | 'pa'
+  | 'or';
+
 export type Region = 'Bangalore City' | 'Bengaluru Rural';
 
 export type PaymentMethod = 'Credit Card' | 'Debit Card' | 'COD' | 'UPI';
