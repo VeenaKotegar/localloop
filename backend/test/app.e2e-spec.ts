@@ -1021,5 +1021,139 @@ describe('LOCALLOOP Full-Stack API (PostgreSQL E2E)', () => {
       .post('/api/chatbot/message')
       .send({ message: 'Hello', language: 'fr' })
       .expect(400);
+
+    // 21. Chat-driven Indian language switching + non-Indian language notice
+    const chatSwitchHiRes = await request(server)
+      .post('/api/chatbot/message')
+      .send({ message: 'change the languageto hindi' })
+      .expect(201);
+    const chatSwitchHiBody = chatSwitchHiRes.body as {
+      reply: string;
+      switchLanguage?: string;
+    };
+    expect(chatSwitchHiBody.switchLanguage).toBe('hi');
+    expect(chatSwitchHiBody.reply).toContain('हिन्दी');
+
+    const chatForeignRes = await request(server)
+      .post('/api/chatbot/message')
+      .send({ message: 'change language to french', language: 'en-IN' })
+      .expect(201);
+    const chatForeignBody = chatForeignRes.body as {
+      reply: string;
+      switchLanguage?: string;
+    };
+    expect(chatForeignBody.switchLanguage).toBeUndefined();
+    expect(chatForeignBody.reply).toContain('Indian languages only');
+
+    // 22. Multi-Year (1/2/3-Yr) Shop Owner Plans, Sign Up Plan & Developer Console RBAC
+    const plansRes = await request(server).get('/api/subscriptions/plans').expect(200);
+    const plansList = plansRes.body as Array<{
+      code: string;
+      billingPeriod: string;
+      durationYears: number;
+      discountPercent: number;
+    }>;
+    expect(plansList.length).toBeGreaterThanOrEqual(9);
+    const plan2Yr = plansList.find((p) => p.code === 'standard-2yr');
+    const plan3Yr = plansList.find((p) => p.code === 'premium-3yr');
+    expect(plan2Yr?.billingPeriod).toBe('2-Year');
+    expect(plan2Yr?.durationYears).toBe(2);
+    expect(plan2Yr?.discountPercent).toBe(15);
+    expect(plan3Yr?.billingPeriod).toBe('3-Year');
+    expect(plan3Yr?.durationYears).toBe(3);
+    expect(plan3Yr?.discountPercent).toBe(25);
+
+    const newShop2YrRes = await request(server)
+      .post('/api/auth/register/retailer')
+      .send({
+        name: 'Shankar Hegde',
+        phone: '9876599901',
+        pincode: '560011',
+        locality: 'Jayanagar, Bangalore City',
+        region: 'Bangalore City',
+        pin: '4321',
+        storeName: 'Jayanagar Organic Emporium',
+        storeCategory: 'Grocery',
+        planCode: 'standard-2yr',
+        paymentMethod: 'UPI',
+        paymentDetails: { upiId: 'shankar@okicici' },
+      })
+      .expect(201);
+    const newShopToken = (newShop2YrRes.body as LoginBody).accessToken;
+
+    const newShopSubRes = await request(server)
+      .get('/api/subscriptions/mine')
+      .set('Authorization', `Bearer ${newShopToken}`)
+      .expect(200);
+    const newShopSubBody = newShopSubRes.body as {
+      subscription: { billingPeriod: string; durationYears: number; planCode: string };
+      invoices: Array<{ amount: number; status: string }>;
+    };
+    expect(newShopSubBody.subscription.planCode).toBe('standard-2yr');
+    expect(newShopSubBody.subscription.billingPeriod).toBe('2-Year');
+    expect(newShopSubBody.subscription.durationYears).toBe(2);
+    expect(newShopSubBody.invoices[0]?.amount).toBe(5083);
+    expect(newShopSubBody.invoices[0]?.status).toBe('SimulatedPaid');
+
+    // Developer RBAC: customer and retailer blocked (403); demo developer allowed (200)
+    await request(server)
+      .get('/api/subscriptions/developer/overview')
+      .set('Authorization', `Bearer ${customer.accessToken}`)
+      .expect(403);
+    await request(server)
+      .get('/api/subscriptions/developer/overview')
+      .set('Authorization', `Bearer ${retailer.accessToken}`)
+      .expect(403);
+
+    const devDemoRes = await request(server)
+      .post('/api/auth/demo/developer')
+      .send({})
+      .expect(201);
+    const devAuth = devDemoRes.body as LoginBody;
+    expect(devAuth.user.role).toBe('developer');
+
+    const devOverviewRes = await request(server)
+      .get('/api/subscriptions/developer/overview')
+      .set('Authorization', `Bearer ${devAuth.accessToken}`)
+      .expect(200);
+    const devOverview = devOverviewRes.body as {
+      summary: { totalStores: number; multiYearStores: number; annualRevenueTotal: number };
+      stores: Array<{ storeId: string; storeName: string; planCode: string }>;
+    };
+    expect(devOverview.summary.totalStores).toBeGreaterThanOrEqual(11);
+    expect(devOverview.summary.multiYearStores).toBeGreaterThanOrEqual(3);
+
+    const jayanagarStore = devOverview.stores.find(
+      (s) => s.storeName === 'Jayanagar Organic Emporium',
+    );
+    expect(jayanagarStore).toBeDefined();
+    if (!jayanagarStore) {
+      throw new Error('Expected Jayanagar Organic Emporium in developer overview');
+    }
+
+    const assign3YrRes = await request(server)
+      .post(`/api/subscriptions/developer/stores/${jayanagarStore.storeId}/assign`)
+      .set('Authorization', `Bearer ${devAuth.accessToken}`)
+      .send({ planCode: 'premium-3yr', notes: 'Upgraded to 3-Year Partner License' })
+      .expect(201);
+    const updatedStore = (
+      assign3YrRes.body as {
+        stores: Array<{
+          storeId: string;
+          planCode: string;
+          durationYears: number;
+          billingPeriod: string;
+        }>;
+      }
+    ).stores.find((s) => s.storeId === jayanagarStore.storeId);
+    expect(updatedStore?.planCode).toBe('premium-3yr');
+    expect(updatedStore?.durationYears).toBe(3);
+    expect(updatedStore?.billingPeriod).toBe('3-Year');
+
+    await request(server)
+      .patch(`/api/subscriptions/developer/stores/${jayanagarStore.storeId}/status`)
+      .set('Authorization', `Bearer ${devAuth.accessToken}`)
+      .send({ status: 'Cancelled', autoRenew: false, notes: 'Simulated pause check' })
+      .expect(200);
   }, 60000);
 });

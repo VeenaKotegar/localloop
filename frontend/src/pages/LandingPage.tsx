@@ -5,6 +5,7 @@ import {
   CheckCircle2,
   MapPin,
   RefreshCw,
+  ShieldCheck,
   ShoppingBag,
   ShoppingBasket,
   Store,
@@ -234,6 +235,49 @@ export function LandingPage({
                 className="py-3 px-4 rounded-xl border border-outline-variant bg-surface-container-lowest hover:bg-surface-container text-on-surface font-semibold text-sm transition-colors"
               >
                 {t.landing.registerShop}
+              </button>
+            </div>
+          </div>
+        </section>
+
+        {/* Developer Subscription Console Entry */}
+        <section className="max-w-5xl mx-auto w-full mb-8">
+          <div className="bg-surface-container-lowest border border-outline-variant rounded-xl p-5 flex flex-col md:flex-row md:items-center md:justify-between gap-4 shadow-sm">
+            <div className="flex items-start gap-3.5">
+              <div className="w-10 h-10 rounded-xl bg-secondary-container text-primary-container flex items-center justify-center shrink-0">
+                <ShieldCheck className="w-5 h-5" />
+              </div>
+              <div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <h3 className="font-headline text-base font-bold text-on-surface">
+                    {t.devSub.landingTitle}
+                  </h3>
+                  <span className="px-2.5 py-0.5 rounded-full bg-tertiary-fixed text-tertiary text-[11px] font-bold">
+                    {t.devSub.landingBadge}
+                  </span>
+                </div>
+                <p className="text-xs text-on-surface-variant mt-0.5">
+                  {t.devSub.landingDesc}
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center gap-2.5 shrink-0">
+              <button
+                type="button"
+                onClick={() => handleDemoLogin('developer')}
+                disabled={busyAction !== null}
+                className="px-4 py-2.5 rounded-xl bg-primary-container hover:bg-primary text-on-primary font-headline font-bold text-xs transition-colors disabled:opacity-60"
+              >
+                {busyAction === 'developer'
+                  ? t.landing.signingIn
+                  : t.devSub.landingDemoBtn}
+              </button>
+              <button
+                type="button"
+                onClick={() => setAuthDialog({ role: 'developer', mode: 'login' })}
+                className="px-4 py-2.5 rounded-xl border border-outline-variant bg-surface-container-lowest hover:bg-surface-container text-on-surface font-semibold text-xs transition-colors"
+              >
+                {t.devSub.landingSignInBtn}
               </button>
             </div>
           </div>

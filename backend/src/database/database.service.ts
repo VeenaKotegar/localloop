@@ -97,6 +97,7 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy, DbRunner 
       'supabase/migrations/001_localloop_schema.sql',
       'supabase/migrations/004_localloop_extensions.sql',
       'supabase/migrations/006_referral_codes.sql',
+      'supabase/migrations/008_multiyear_developer_subscriptions.sql',
     ];
     return migrationFiles.map((relPath) => {
       const candidates = [

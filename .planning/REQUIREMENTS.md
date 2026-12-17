@@ -29,3 +29,7 @@
 | REQ-25 | Atomic 1st-order `Completed` payout (`MIN(200, FLOOR(total))` up to 200 Coins for new user + `50` inviter coins, anti-self-referral & cancel safety) | Done | Phase 5 |
 | REQ-26 | `10 Loyalty Coins = ₹1` checkout multiples & starter voucher tiers (`100=₹10`, `250=₹25`, `500=₹50`) | Done | Phase 6 |
 | REQ-27 | Indian-only 11-language UI & `Ask LOCALLOOP` chatbot (`en-IN`, `kn`, `hi`, `ta`, `te`, `ml`, `mr`, `bn`, `gu`, `pa`, `or`) with strict `400` validation rejection of foreign codes | Done | Phase 6 |
+| REQ-28 | Multi-year (`1-Year`, `2-Year` 15% off, `3-Year` 25% off) Shop Owner plans across `subscription_plans`, Sign Up (`AuthModal`), and `Plan & Billing` | Done | Phase 7 |
+| REQ-29 | Role-guarded (`@Roles('developer')`) Developer Subscription Console to monitor all stores' yearly licenses, assign/extend multi-year terms, and inspect simulated invoices | Done | Phase 7 |
+| REQ-30 | Chat-driven Indian language switching (`switchLanguage` intent in `ChatbotService` + live `setLang()` & inline selector in `ChatbotWidget` + non-Indian language guard) | Done | Phase 7 |
+| REQ-31 | Multilingual Voice-to-Type (`Mic`) speech-to-text input in `ChatbotWidget` across all 11 Indian BCP-47 locales (`en-IN` .. `or-IN`) with graceful fallback & zero `any` casts | Done | Phase 7 |

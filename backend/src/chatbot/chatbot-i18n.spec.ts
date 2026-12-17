@@ -1,6 +1,7 @@
 import { INDIAN_LANGUAGE_CODES, type IndianLanguageCode } from '../common/types';
 import {
   CHATBOT_LOCALES,
+  detectLanguageIntent,
   getChatbotLocalePack,
   isSupportedIndianLanguage,
   LOYALTY_KEYWORDS,
@@ -84,5 +85,25 @@ describe('Indian-Only Multi-Language Chatbot Localization', () => {
         NATIVE_PRODUCT_SYNONYMS.some(([nativeTerm]) => sugProduct.query.includes(nativeTerm));
       expect(matchesProductHint).toBe(true);
     }
+  });
+
+  it('detects natural-language and typoed Indian language switch requests while rejecting foreign languages', () => {
+    expect(detectLanguageIntent('change the languageto hindi')).toEqual({
+      kind: 'switch',
+      targetCode: 'hi',
+    });
+    expect(detectLanguageIntent('switch to kannada')).toEqual({
+      kind: 'switch',
+      targetCode: 'kn',
+    });
+    expect(detectLanguageIntent('தமிழ்')).toEqual({
+      kind: 'switch',
+      targetCode: 'ta',
+    });
+    expect(detectLanguageIntent('change language to french')).toEqual({
+      kind: 'unsupported_foreign',
+      requestedName: 'french',
+    });
+    expect(detectLanguageIntent('Find coffee in stock')).toBeNull();
   });
 });

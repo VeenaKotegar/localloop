@@ -6,8 +6,11 @@ import { ProductsService } from '../products/products.service';
 import { StoresService } from '../stores/stores.service';
 import {
   CITY_KEYWORDS,
+  detectLanguageIntent,
   FEEDBACK_KEYWORDS,
+  FOREIGN_LANGUAGE_NOTICES,
   getChatbotLocalePack,
+  LANGUAGE_SWITCH_CONFIRMATIONS,
   LOYALTY_KEYWORDS,
   NATIVE_PRODUCT_SYNONYMS,
   ORDER_KEYWORDS,
@@ -36,6 +39,7 @@ export interface ChatbotResponseView {
   reply: string;
   suggestions: ChatbotSuggestion[];
   matchedProducts: ChatbotProductMatch[];
+  switchLanguage?: IndianLanguageCode;
 }
 
 const SEARCH_STOP_WORDS = new Set([
@@ -158,6 +162,29 @@ export class ChatbotService {
       user?.role === 'retailer'
         ? [...pack.retailerSuggestions]
         : [...pack.guestSuggestions];
+
+    // 0. In-chat Indian language switch or foreign-language rejection
+    const langIntent = detectLanguageIntent(trimmed);
+    if (langIntent?.kind === 'switch') {
+      const targetPack = getChatbotLocalePack(langIntent.targetCode);
+      const targetSuggestions =
+        user?.role === 'retailer'
+          ? [...targetPack.retailerSuggestions]
+          : [...targetPack.guestSuggestions];
+      return {
+        reply: LANGUAGE_SWITCH_CONFIRMATIONS[langIntent.targetCode],
+        suggestions: targetSuggestions,
+        matchedProducts: [],
+        switchLanguage: langIntent.targetCode,
+      };
+    }
+    if (langIntent?.kind === 'unsupported_foreign') {
+      return {
+        reply: FOREIGN_LANGUAGE_NOTICES[language],
+        suggestions: defaultSuggestions,
+        matchedProducts: [],
+      };
+    }
 
     // 1. Next-month order prediction & stock forecast
     if (this.hasKeyword(lower, PREDICT_KEYWORDS)) {

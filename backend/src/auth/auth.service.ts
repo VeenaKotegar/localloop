@@ -9,7 +9,16 @@ import { JwtService } from '@nestjs/jwt';
 import { randomBytes } from 'node:crypto';
 import { DatabaseService } from '../database/database.service';
 import { hashPin, verifyPin } from '../common/password.util';
-import type { AuthUser, DbRunner, Region, UserRole } from '../common/types';
+import { validateAndAuthorizePayment } from '../orders/payment.util';
+import type {
+  AuthUser,
+  DbRunner,
+  PaymentMethod,
+  Region,
+  SubscriptionPeriod,
+  SubscriptionTier,
+  UserRole,
+} from '../common/types';
 import { LoginDto, RegisterCustomerDto, RegisterRetailerDto } from './auth.dto';
 
 interface ProfileRow extends Record<string, unknown> {
@@ -193,6 +202,76 @@ export class AuthService {
         ],
       );
       const store = storeRes.rows[0];
+
+      const requestedPlanCode = dto.planCode?.trim() || 'free-starter';
+      const planRes = await tx.query<{
+        id: string;
+        name: string;
+        tier: SubscriptionTier;
+        billing_period: SubscriptionPeriod;
+        price: string | number;
+        duration_months: number;
+      }>(
+        `SELECT id, name, tier, billing_period, price, duration_months
+         FROM subscription_plans
+         WHERE code = $1 AND active = true`,
+        [requestedPlanCode],
+      );
+      const selectedPlan = planRes.rows[0];
+      if (!selectedPlan) {
+        throw new NotFoundException(`Subscription plan "${requestedPlanCode}" not found`);
+      }
+
+      const planPrice = Number(selectedPlan.price);
+      const method: PaymentMethod = dto.paymentMethod ?? 'UPI';
+      if (planPrice > 0) {
+        validateAndAuthorizePayment(method, dto.paymentDetails);
+      }
+
+      let endsAtSql: string | null = null;
+      if (selectedPlan.tier !== 'Free') {
+        const end = new Date();
+        end.setMonth(end.getMonth() + Number(selectedPlan.duration_months));
+        endsAtSql = end.toISOString();
+      }
+
+      const subRes = await tx.query<{ id: string }>(
+        `INSERT INTO retailer_subscriptions (
+           store_id, owner_id, plan_id, plan_name_snapshot, tier, billing_period,
+           price_snapshot, status, auto_renew, starts_at, ends_at
+         ) VALUES ($1, $2, $3, $4, $5, $6, $7, 'Active', true, now(), $8::timestamptz)
+         RETURNING id`,
+        [
+          store.id,
+          profile.id,
+          selectedPlan.id,
+          selectedPlan.name,
+          selectedPlan.tier,
+          selectedPlan.billing_period,
+          planPrice,
+          endsAtSql,
+        ],
+      );
+      const subscriptionId = subRes.rows[0].id;
+
+      if (planPrice > 0) {
+        const invoiceCode = `INV-${randomBytes(3).toString('hex').toUpperCase()}`;
+        await tx.query(
+          `INSERT INTO subscription_invoices (
+             subscription_id, store_id, invoice_code, amount, status, due_at, paid_at
+           ) VALUES ($1, $2, $3, $4, 'SimulatedPaid', now(), now())`,
+          [subscriptionId, store.id, invoiceCode, planPrice],
+        );
+      }
+
+      await tx.query(
+        `INSERT INTO subscription_events (subscription_id, event_type, description)
+         VALUES ($1, 'ACTIVATED', $2)`,
+        [
+          subscriptionId,
+          `Activated ${selectedPlan.name} (${selectedPlan.billing_period}, ₹${planPrice}) during shop registration`,
+        ],
+      );
 
       const combined: ProfileRow = {
         ...profile,

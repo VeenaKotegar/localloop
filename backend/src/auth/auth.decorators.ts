@@ -11,7 +11,7 @@ export function isAuthUser(value: unknown): value is AuthUser {
   const obj = value as Record<string, unknown>;
   return (
     typeof obj.sub === 'string' &&
-    (obj.role === 'retailer' || obj.role === 'customer') &&
+    (obj.role === 'retailer' || obj.role === 'customer' || obj.role === 'developer') &&
     typeof obj.name === 'string' &&
     typeof obj.phone === 'string'
   );

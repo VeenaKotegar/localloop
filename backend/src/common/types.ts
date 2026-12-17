@@ -1,4 +1,4 @@
-export type UserRole = 'retailer' | 'customer';
+export type UserRole = 'retailer' | 'customer' | 'developer';
 
 export const INDIAN_LANGUAGE_CODES = [
   'en-IN',
@@ -53,7 +53,7 @@ export type GroupDealStatus = 'Open' | 'Successful' | 'Expired' | 'Cancelled';
 
 export type SubscriptionTier = 'Free' | 'Standard' | 'Premium';
 
-export type SubscriptionPeriod = 'Monthly' | 'Annual';
+export type SubscriptionPeriod = 'Monthly' | 'Annual' | '2-Year' | '3-Year';
 
 export type SubscriptionStatus =
   | 'Trial'
@@ -129,4 +129,70 @@ export interface DbRunner {
     sql: string,
     params?: readonly unknown[],
   ): Promise<DbQueryResult<T>>;
+}
+
+export interface DeveloperStoreLicenseView {
+  storeId: string;
+  storeName: string;
+  category: StoreCategory;
+  region: Region;
+  locality: string;
+  pincode: string;
+  ownerId: string;
+  ownerName: string;
+  ownerPhone: string;
+  subscriptionId: string | null;
+  planCode: string;
+  planName: string;
+  tier: SubscriptionTier;
+  billingPeriod: SubscriptionPeriod;
+  price: number;
+  durationMonths: number;
+  durationYears: number;
+  discountPercent: number;
+  status: SubscriptionStatus;
+  autoRenew: boolean;
+  startsAt: string | null;
+  endsAt: string | null;
+  latestInvoiceCode: string | null;
+  latestInvoiceAmount: number;
+  latestInvoicePaidAt: string | null;
+}
+
+export interface DeveloperSubscriptionEventView {
+  id: string;
+  subscriptionId: string;
+  storeId: string;
+  storeName: string;
+  eventType: string;
+  description: string;
+  createdAt: string;
+}
+
+export interface DeveloperSubscriptionOverviewView {
+  summary: {
+    totalStores: number;
+    activePaidStores: number;
+    freeStores: number;
+    multiYearStores: number;
+    annualRevenueTotal: number;
+  };
+  stores: DeveloperStoreLicenseView[];
+  recentEvents: DeveloperSubscriptionEventView[];
+  plans: Array<{
+    id: string;
+    code: string;
+    name: string;
+    tier: SubscriptionTier;
+    billingPeriod: SubscriptionPeriod;
+    price: number;
+    durationMonths: number;
+    durationYears: number;
+    discountPercent: number;
+    maxActivePromotions: number;
+    maxActiveGroupDeals: number;
+    analyticsEnabled: boolean;
+    features: string[];
+  }>;
+  simulatedNotice: string;
 }

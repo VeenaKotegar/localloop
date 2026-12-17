@@ -6,6 +6,7 @@ import type {
   CampaignType,
   CartSummary,
   ChatbotResponse,
+  DeveloperSubscriptionOverview,
   FeedbackCategory,
   FeedbackOverview,
   FindRequest,
@@ -38,6 +39,7 @@ import type {
   StoreSummary,
   SubscriptionOverview,
   SubscriptionPlan,
+  SubscriptionStatus,
   UserRole,
 } from '../types';
 
@@ -173,6 +175,9 @@ export const api = {
     storeName: string;
     storeCategory: StoreCategory;
     offer?: string;
+    planCode?: string;
+    paymentMethod?: 'Credit Card' | 'Debit Card' | 'UPI';
+    paymentDetails?: PaymentDetailsInput;
   }) =>
     requestJson<AuthResponse>('/api/auth/register/retailer', {
       method: 'POST',
@@ -571,6 +576,39 @@ export const api = {
     requestJson<SubscriptionOverview>('/api/subscriptions/cancel-renewal', { method: 'POST' }),
   renewSubscription: () =>
     requestJson<SubscriptionOverview>('/api/subscriptions/renew', { method: 'POST' }),
+  getDeveloperSubscriptionsOverview: () =>
+    requestJson<DeveloperSubscriptionOverview>('/api/subscriptions/developer/overview'),
+  developerAssignStorePlan: (
+    storeId: string,
+    payload: {
+      planCode: string;
+      extendYears?: number;
+      autoRenew?: boolean;
+      notes?: string;
+    },
+  ) =>
+    requestJson<DeveloperSubscriptionOverview>(
+      `/api/subscriptions/developer/stores/${storeId}/assign`,
+      {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      },
+    ),
+  developerUpdateStoreSubStatus: (
+    storeId: string,
+    payload: {
+      status: SubscriptionStatus;
+      autoRenew?: boolean;
+      notes?: string;
+    },
+  ) =>
+    requestJson<DeveloperSubscriptionOverview>(
+      `/api/subscriptions/developer/stores/${storeId}/status`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify(payload),
+      },
+    ),
 
   getBillingSummary: () => requestJson<BillingSummary>('/api/retailer/billing/summary'),
   getBillingLedger: () => requestJson<PlatformLedgerEntry[]>('/api/retailer/billing/ledger'),

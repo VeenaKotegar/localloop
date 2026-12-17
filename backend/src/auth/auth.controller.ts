@@ -34,8 +34,8 @@ export class AuthController {
 
   @Post('demo/:role')
   demoLogin(@Param('role') role: string): Promise<AuthResponse> {
-    if (role !== 'retailer' && role !== 'customer') {
-      throw new BadRequestException('Role must be retailer or customer');
+    if (role !== 'retailer' && role !== 'customer' && role !== 'developer') {
+      throw new BadRequestException('Role must be retailer, customer, or developer');
     }
     return this.authService.demoLogin(role);
   }

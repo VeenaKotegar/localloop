@@ -1,4 +1,4 @@
-export type UserRole = 'retailer' | 'customer';
+export type UserRole = 'retailer' | 'customer' | 'developer';
 
 export type IndianLanguageCode =
   | 'en-IN'
@@ -39,7 +39,7 @@ export type PromotionStatus =
 export type GroupDealStatus = 'Open' | 'Successful' | 'Expired' | 'Cancelled';
 
 export type SubscriptionTier = 'Free' | 'Standard' | 'Premium';
-export type SubscriptionPeriod = 'Monthly' | 'Annual';
+export type SubscriptionPeriod = 'Monthly' | 'Annual' | '2-Year' | '3-Year';
 export type SubscriptionStatus = 'Trial' | 'Active' | 'PastDue' | 'Expired' | 'Cancelled';
 export type LedgerEntryType =
   | 'ORDER_CREDIT'
@@ -356,6 +356,8 @@ export interface SubscriptionPlan {
   billingPeriod: SubscriptionPeriod;
   price: number;
   durationMonths: number;
+  durationYears: number;
+  discountPercent: number;
   maxActivePromotions: number;
   maxActiveGroupDeals: number;
   analyticsEnabled: boolean;
@@ -370,6 +372,7 @@ export interface RetailerSubscription {
   tier: SubscriptionTier;
   billingPeriod: SubscriptionPeriod;
   price: number;
+  durationYears: number;
   status: SubscriptionStatus;
   autoRenew: boolean;
   startsAt: string;
@@ -605,6 +608,7 @@ export interface ChatbotResponse {
   reply: string;
   suggestions: ChatbotSuggestion[];
   matchedProducts: ChatbotProductMatch[];
+  switchLanguage?: IndianLanguageCode;
 }
 
 export interface RetailerOrdersSummary {
@@ -675,4 +679,56 @@ export interface RedeemResult {
   voucherCode: string;
   reward: LoyaltyReward;
   passport: LoyaltyPassport;
+}
+
+export interface DeveloperStoreLicense {
+  storeId: string;
+  storeName: string;
+  category: StoreCategory;
+  region: Region;
+  locality: string;
+  pincode: string;
+  ownerId: string;
+  ownerName: string;
+  ownerPhone: string;
+  subscriptionId: string | null;
+  planCode: string;
+  planName: string;
+  tier: SubscriptionTier;
+  billingPeriod: SubscriptionPeriod;
+  price: number;
+  durationMonths: number;
+  durationYears: number;
+  discountPercent: number;
+  status: SubscriptionStatus;
+  autoRenew: boolean;
+  startsAt: string | null;
+  endsAt: string | null;
+  latestInvoiceCode: string | null;
+  latestInvoiceAmount: number;
+  latestInvoicePaidAt: string | null;
+}
+
+export interface DeveloperSubscriptionEvent {
+  id: string;
+  subscriptionId: string;
+  storeId: string;
+  storeName: string;
+  eventType: string;
+  description: string;
+  createdAt: string;
+}
+
+export interface DeveloperSubscriptionOverview {
+  summary: {
+    totalStores: number;
+    activePaidStores: number;
+    freeStores: number;
+    multiYearStores: number;
+    annualRevenueTotal: number;
+  };
+  stores: DeveloperStoreLicense[];
+  recentEvents: DeveloperSubscriptionEvent[];
+  plans: SubscriptionPlan[];
+  simulatedNotice: string;
 }

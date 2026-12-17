@@ -1,3 +1,4 @@
+import { Type } from 'class-transformer';
 import {
   IsIn,
   IsOptional,
@@ -6,8 +7,10 @@ import {
   Matches,
   MaxLength,
   MinLength,
+  ValidateNested,
 } from 'class-validator';
-import type { Region, StoreCategory, UserRole } from '../common/types';
+import { PaymentDetailsDto } from '../orders/orders.dto';
+import type { PaymentMethod, Region, StoreCategory, UserRole } from '../common/types';
 
 const STORE_CATEGORIES: readonly StoreCategory[] = [
   'Grocery',
@@ -86,6 +89,20 @@ export class RegisterRetailerDto {
   @IsOptional()
   @IsString()
   offer?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(64)
+  planCode?: string;
+
+  @IsOptional()
+  @IsIn(['Credit Card', 'Debit Card', 'UPI'])
+  paymentMethod?: Extract<PaymentMethod, 'Credit Card' | 'Debit Card' | 'UPI'>;
+
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => PaymentDetailsDto)
+  paymentDetails?: PaymentDetailsDto;
 }
 
 export class LoginDto {
@@ -98,6 +115,6 @@ export class LoginDto {
   pin!: string;
 
   @IsOptional()
-  @IsIn(['retailer', 'customer'])
+  @IsIn(['retailer', 'customer', 'developer'])
   role?: UserRole;
 }

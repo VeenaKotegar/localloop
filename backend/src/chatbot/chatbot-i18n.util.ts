@@ -1358,3 +1358,133 @@ export const NATIVE_PRODUCT_SYNONYMS: ReadonlyArray<readonly [string, string]> =
   ['ਸ਼ਹਿਦ', 'honey'],
   ['ମହୁ', 'honey'],
 ];
+
+export const LANGUAGE_SWITCH_CONFIRMATIONS: Record<IndianLanguageCode, string> = {
+  'en-IN':
+    'Switched interface & assistant to **English (India)**. How can I help you with local shops, Loyalty Coins, payments, or multi-year plans?',
+  kn: 'ಭಾಷೆಯನ್ನು **ಕನ್ನಡ (Kannada)** ಗೆ ಬದಲಾಯಿಸಲಾಗಿದೆ. ಸ್ಥಳೀಯ ಅಂಗಡಿಗಳು, ಸ್ಟಾಕ್, ನಾಣ್ಯಗಳು ಅಥವಾ ಪಾವತಿಗಳ ಬಗ್ಗೆ ಕೇಳಿ.',
+  hi: 'भाषा बदलकर **हिन्दी (Hindi)** कर दी गई है। अब आप दुकानें, स्टॉक, कॉइन्स, भुगतान या वार्षिक प्लान के बारे में पूछ सकते हैं।',
+  ta: 'மொழி **தமிழ் (Tamil)** ஆக மாற்றப்பட்டது. உள்ளூர் கடைகள், இருப்பு, நாணயங்கள் அல்லது கட்டணம் பற்றி கேளுங்கள்.',
+  te: 'భాష **తెలుగు (Telugu)** లోకి మార్చబడింది. స్థానిక షాపులు, స్టాక్, కాయిన్స్ లేదా చెల్లింపుల గురించి అడగండి.',
+  ml: 'ഭാഷ **മലയാളം (Malayalam)** ആക്കി മാറ്റി. കടകൾ, സ്റ്റോക്ക്, കോയിനുകൾ അല്ലെങ്കിൽ പേയ്‌മെന്റ് ചോദിക്കൂ.',
+  mr: 'भाषा **मराठी (Marathi)** मध्ये बदलली आहे. दुकाने, स्टॉक, कॉइन्स किंवा पेमेंटबद्दल विचारा.',
+  bn: 'ভাষা পরিবর্তন করে **বাংলা (Bengali)** করা হয়েছে। দোকান, স্টক, কয়েন বা পেমেন্ট সম্পর্কে জিজ্ঞাসা করুন।',
+  gu: 'ભાષા બદલીને **ગુજરાતી (Gujarati)** કરવામાં આવી છે. દુકાનો, સ્ટોક, કોઇન્સ અથવા ચુકવણી વિશે પૂછો.',
+  pa: 'ਭਾਸ਼ਾ ਬਦਲ ਕੇ **ਪੰਜਾਬੀ (Punjabi)** ਕਰ ਦਿੱਤੀ ਗਈ ਹੈ। ਦੁਕਾਨਾਂ, ਸਟਾਕ, ਸਿੱਕੇ ਜਾਂ ਭੁਗਤਾਨ ਬਾਰੇ ਪੁੱਛੋ।',
+  or: 'ଭାଷା **ଓଡ଼ିଆ (Odia)** କୁ ପରିବର୍ତ୍ତନ କରାଯାଇଛି। ଦୋକାନ, ଷ୍ଟକ୍, କଏନ୍ କିମ୍ବା ପେମେଣ୍ଟ୍ ବିଷୟରେ ପଚାରନ୍ତୁ।',
+};
+
+export const FOREIGN_LANGUAGE_NOTICES: Record<IndianLanguageCode, string> = {
+  'en-IN':
+    'LOCALLOOP strictly supports **Indian languages only** (`English (India)`, `Kannada`, `Hindi`, `Tamil`, `Telugu`, `Malayalam`, `Marathi`, `Bengali`, `Gujarati`, `Punjabi`, `Odia`). Pick any supported Indian language above or ask `"change language to Hindi / Kannada / Tamil"`.',
+  kn: 'LOCALLOOP ಕೇವಲ **ಭಾರತೀಯ ಭಾಷೆಗಳನ್ನು ಮಾತ್ರ** ಬೆಂಬಲಿಸುತ್ತದೆ (`English (India)`, `ಕನ್ನಡ`, `हिन्दी`, `தமிழ்`, `తెలుగు`, `മലയാളം`, `मराठी`, `বাংলা`, `ગુજરાતી`, `ਪੰਜਾਬੀ`, `ଓଡ଼ିଆ`).',
+  hi: 'LOCALLOOP केवल **भारतीय भाषाओं** (`English (India)`, `ಕನ್ನಡ`, `हिन्दी`, `தமிழ்`, `తెలుగు`, `മലയാളം`, `मराठी`, `বাংলা`, `ગુજરાતી`, `ਪੰਜਾਬੀ`, `ଓଡ଼ିଆ`) का समर्थन करता है।',
+  ta: 'LOCALLOOP **இந்திய மொழிகளை மட்டுமே** ஆதரிக்கிறது (`English (India)`, `ಕನ್ನಡ`, `हिन्दी`, `தமிழ்`, `తెలుగు`, `മലയാളം`, `मराठी`, `বাংলা`, `ગુજરાતી`, `ਪੰਜਾਬੀ`, `ଓଡ଼ିଆ`).',
+  te: 'LOCALLOOP కేవలం **భారతీయ భాషలకు మాత్రమే** మద్దతు ఇస్తుంది (`English (India)`, `ಕನ್ನಡ`, `हिन्दी`, `தமிழ்`, `తెలుగు`, `മലയാളം`, `मराठी`, `বাংলা`, `ગુજરાતી`, `ਪੰਜਾਬੀ`, `ଓଡ଼ିଆ`).',
+  ml: 'LOCALLOOP **ഇന്ത്യൻ ഭാഷകൾക്ക് മാത്രമേ** പിന്തുണ നൽകുന്നുള്ളൂ (`English (India)`, `ಕನ್ನಡ`, `हिन्दी`, `தமிழ்`, `తెలుగు`, `മലയാളം`, `मराठी`, `বাংলা`, `ગુજરાતી`, `ਪੰਜਾਬੀ`, `ଓଡ଼ିଆ`).',
+  mr: 'LOCALLOOP फक्त **भारतीय भाषांचेच** समर्थन करते (`English (India)`, `ಕನ್ನಡ`, `हिन्दी`, `தமிழ்`, `తెలుగు`, `മലയാളം`, `मराठी`, `বাংলা`, `ગુજરાતી`, `ਪੰਜਾਬੀ`, `ଓଡ଼ିଆ`).',
+  bn: 'LOCALLOOP শুধুমাত্র **ভারতীয় ভাষা** সমর্থন করে (`English (India)`, `ಕನ್ನಡ`, `हिन्दी`, `தமிழ்`, `తెలుగు`, `മലയാളം`, `मराठी`, `বাংলা`, `ગુજરાતી`, `ਪੰਜਾਬੀ`, `ଓଡ଼ିଆ`).',
+  gu: 'LOCALLOOP માત્ર **ભારતીય ભાષાઓને** સમર્થન આપે છે (`English (India)`, `ಕನ್ನಡ`, `हिन्दी`, `தமிழ்`, `తెలుగు`, `മലയാളം`, `मराठी`, `বাংলা`, `ગુજરાતી`, `ਪੰਜਾਬੀ`, `ଓଡ଼ିଆ`).',
+  pa: 'LOCALLOOP ਸਿਰਫ਼ **ਭਾਰਤੀ ਭਾਸ਼ਾਵਾਂ** ਦਾ ਸਮਰਥਨ ਕਰਦਾ ਹੈ (`English (India)`, `ಕನ್ನಡ`, `हिन्दी`, `தமிழ்`, `తెలుగు`, `മലയാളം`, `मराठी`, `বাংলা`, `ગુજરાતી`, `ਪੰਜਾਬੀ`, `ଓଡ଼ିଆ`).',
+  or: 'LOCALLOOP କେବଳ **ଭାରତୀୟ ଭାଷା** ସମର୍ଥନ କରେ (`English (India)`, `ಕನ್ನಡ`, `हिन्दी`, `தமிழ்`, `తెలుగు`, `മലയാളം`, `मराठी`, `বাংলা`, `ગુજરાતી`, `ਪੰਜਾਬੀ`, `ଓଡ଼ିଆ`).',
+};
+
+const LANGUAGE_TRIGGER_STEMS = [
+  'language',
+  'lang',
+  'bhasha',
+  'switch',
+  'change',
+  'convert',
+  'translate',
+  'speak',
+  'talk',
+  'reply',
+  'ಭಾಷೆ',
+  'ಬದಲಿಸಿ',
+  'भाषा',
+  'बदलो',
+  'बदलें',
+  'மொழி',
+  'மாற்று',
+  'భాష',
+  'మార్చు',
+  'ഭാഷ',
+  'മാറ്റുക',
+  'ভাষা',
+  'ભાષા',
+  'ਭਾਸ਼ਾ',
+  'ଭାଷା',
+] as const;
+
+const INDIAN_LANGUAGE_ALIASES: ReadonlyArray<{
+  code: IndianLanguageCode;
+  ascii: readonly string[];
+  native: readonly string[];
+}> = [
+  { code: 'kn', ascii: ['kannada', 'kanada'], native: ['ಕನ್ನಡ'] },
+  { code: 'hi', ascii: ['hindi'], native: ['हिन्दी', 'हिंदी'] },
+  { code: 'ta', ascii: ['tamil', 'thamizh'], native: ['தமிழ்'] },
+  { code: 'te', ascii: ['telugu'], native: ['తెలుగు'] },
+  { code: 'ml', ascii: ['malayalam'], native: ['മലയാളം'] },
+  { code: 'mr', ascii: ['marathi'], native: ['मराठी'] },
+  { code: 'bn', ascii: ['bengali', 'bangla'], native: ['বাংলা'] },
+  { code: 'gu', ascii: ['gujarati', 'gujrati'], native: ['ગુજરાતી'] },
+  { code: 'pa', ascii: ['punjabi', 'panjabi'], native: ['ਪੰਜਾਬੀ'] },
+  { code: 'or', ascii: ['odia', 'oriya'], native: ['ଓଡ଼ିଆ'] },
+  { code: 'en-IN', ascii: ['english', 'en-in', 'angrezi'], native: [] },
+];
+
+const FOREIGN_LANGUAGE_ALIASES = [
+  'french',
+  'spanish',
+  'german',
+  'italian',
+  'portuguese',
+  'russian',
+  'japanese',
+  'chinese',
+  'mandarin',
+  'korean',
+  'arabic',
+  'dutch',
+  'turkish',
+] as const;
+
+export type LanguageIntentResult =
+  | { kind: 'switch'; targetCode: IndianLanguageCode }
+  | { kind: 'unsupported_foreign'; requestedName: string }
+  | null;
+
+export function detectLanguageIntent(rawMessage: string): LanguageIntentResult {
+  const trimmed = rawMessage.trim();
+  const lower = trimmed.toLowerCase();
+  if (!lower) {
+    return null;
+  }
+
+  const hasTrigger = LANGUAGE_SWITCH_REG_HIT(lower);
+  const wordCount = trimmed.split(/\s+/).length;
+
+  for (const foreign of FOREIGN_LANGUAGE_ALIASES) {
+    if (new RegExp(`\\b${foreign}\\b`, 'i').test(lower) && (hasTrigger || wordCount <= 4)) {
+      return { kind: 'unsupported_foreign', requestedName: foreign };
+    }
+  }
+
+  for (const entry of INDIAN_LANGUAGE_ALIASES) {
+    const matchedNative = entry.native.some((n) => lower.includes(n.toLowerCase()));
+    const matchedAscii = entry.ascii.some((a) =>
+      new RegExp(`\\b${a}\\b`, 'i').test(lower),
+    );
+    if ((matchedNative || matchedAscii) && (hasTrigger || wordCount <= 3)) {
+      return { kind: 'switch', targetCode: entry.code };
+    }
+  }
+
+  return null;
+}
+
+function LANGUAGE_SWITCH_REG_HIT(lower: string): boolean {
+  return LANGUAGE_TRIGGER_STEMS.some((stem) => lower.includes(stem));
+}

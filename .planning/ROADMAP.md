@@ -20,6 +20,10 @@
 - **Scope**: Updated loyalty valuation to `10 Loyalty Coins = ₹1` (`loyalty.util.ts` + starter vouchers `100=₹10`, `250=₹25`, `500=₹50`), added strict Indian-only 11-language frontend i18n (`en-IN`, `kn`, `hi`, `ta`, `te`, `ml`, `mr`, `bn`, `gu`, `pa`, `or`) across every portal/modal/drawer + `Ask LOCALLOOP` chatbot, and added backend `ChatbotModule` localization + native-script intent/product matching with strict `INDIAN_LANGUAGE_CODES` DTO validation.
 - **Verification**: `npm run typecheck`, `npm test` (`4` suites, `11` tests), `npm run test:e2e` (Scenarios 1–20 including `kn`, `hi`, and `400` rejection on `fr`), `npm run build`, and live PostgreSQL HTTP smoke checks pass.
 
+## [x] Phase 7 — Developer & Multi-Year Shop Owner Subscriptions (`1 / 2 / 3 Years`), Chat Language Switch & Voice-to-Type
+- **Scope**: Multi-year (`1-Year`, `2-Year` @ `15% off`, `3-Year` @ `25% off`) shop owner plans in `subscription_plans`, optional yearly plan picker in Retailer Sign Up (`AuthModal`), enhanced yearly cards in `Plan & Billing`, a role-guarded (`@Roles('developer')`) **Developer Subscription Console** (`DeveloperDashboard.tsx`) across all 11 Indian languages, chat-driven Indian language switching (`"change the language to hindi"`, etc.) & foreign-language guard in `ChatbotService` / `ChatbotWidget`, plus Web Speech **Voice-to-Type (`Mic`)** across all 11 Indian speech locales.
+- **Verification**: Migrations `008`/`009` applied to live Supabase (`sxeedtcfgpsrzvtzdowg`), `npm run typecheck`, `npm test` (`5` suites, `15` tests), `npm run test:e2e` (Scenarios `1–22`), `npm run build`, and live Supabase HTTP smoke checks pass.
+
 ## [ ] Phase 3 — Live Desktop Chrome Walkthrough & Deployment Sign-Off
 - **Scope**: Enable Chrome remote debugging (`DevToolsActivePort`) to run full interactive click walkthrough, verify deployed Render/Vercel stack, and run CodeRabbit review on any new PR.
 - **Exit Criterion**: Chrome DevTools walkthrough passes with zero console/network errors and `PRD.md` backlog items verified.

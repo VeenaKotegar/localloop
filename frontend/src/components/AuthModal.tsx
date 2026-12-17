@@ -1,12 +1,14 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { Gift, ShoppingBasket, Store, X } from 'lucide-react';
+import { Gift, ShieldCheck, ShoppingBasket, Store, X } from 'lucide-react';
 import { api, ApiError } from '../api/client';
 import { useI18n } from '../i18n';
 import type {
   AuthResponse,
+  PaymentMethod,
   ReferralValidationView,
   Region,
   StoreCategory,
+  SubscriptionPlan,
   UserRole,
 } from '../types';
 
@@ -36,9 +38,11 @@ export function AuthModal({
   onClose,
   onSuccess,
 }: AuthModalProps) {
-  const { t, regionLabel, categoryLabel } = useI18n();
+  const { t, tf, regionLabel, categoryLabel } = useI18n();
   const [role, setRole] = useState<UserRole>(initialRole);
-  const [mode, setMode] = useState<'login' | 'register'>(initialMode);
+  const [mode, setMode] = useState<'login' | 'register'>(
+    initialRole === 'developer' ? 'login' : initialMode,
+  );
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [region, setRegion] = useState<Region>('Bangalore City');
@@ -50,8 +54,34 @@ export function AuthModal({
   const [storeName, setStoreName] = useState('');
   const [storeCategory, setStoreCategory] = useState<StoreCategory>('Grocery');
   const [offer, setOffer] = useState('');
+  const [plans, setPlans] = useState<SubscriptionPlan[]>([]);
+  const [selectedPlanCode, setSelectedPlanCode] = useState('free-starter');
+  const [planPayMethod, setPlanPayMethod] =
+    useState<Extract<PaymentMethod, 'UPI' | 'Credit Card' | 'Debit Card'>>('UPI');
+  const [upiId, setUpiId] = useState('shopowner@okicici');
+  const [cardLast4, setCardLast4] = useState('4242');
+  const [cardHolder, setCardHolder] = useState('');
+  const [cardExpiry, setCardExpiry] = useState('12/28');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (role !== 'retailer' || mode !== 'register' || plans.length > 0) {
+      return;
+    }
+    let cancelled = false;
+    api
+      .listSubscriptionPlans()
+      .then((list) => {
+        if (!cancelled) setPlans(list);
+      })
+      .catch(() => {
+        // fallback remains free-starter
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [role, mode, plans.length]);
 
   useEffect(() => {
     const clean = referralCode.trim();
@@ -110,6 +140,8 @@ export function AuthModal({
           referralCode: referralCode.trim() || undefined,
         });
       } else {
+        const chosenPlan = plans.find((p) => p.code === selectedPlanCode);
+        const isPaidPlan = Boolean(chosenPlan && chosenPlan.price > 0);
         res = await api.registerRetailer({
           name: name.trim(),
           phone: phone.trim(),
@@ -120,6 +152,17 @@ export function AuthModal({
           storeName: storeName.trim(),
           storeCategory,
           offer: offer.trim() || undefined,
+          planCode: selectedPlanCode,
+          paymentMethod: isPaidPlan ? planPayMethod : undefined,
+          paymentDetails: isPaidPlan
+            ? planPayMethod === 'UPI'
+              ? { upiId: upiId.trim() }
+              : {
+                  cardHolder: cardHolder.trim() || name.trim(),
+                  cardLast4: cardLast4.trim(),
+                  expiry: cardExpiry.trim(),
+                }
+            : undefined,
         });
       }
       onSuccess(res);
@@ -130,24 +173,30 @@ export function AuthModal({
     }
   }
 
+  const chosenPlan = plans.find((p) => p.code === selectedPlanCode);
+
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-on-surface/40 backdrop-blur-sm p-4">
-      <div className="w-full max-w-md bg-surface-container-lowest border border-outline-variant rounded-xl shadow-xl overflow-hidden">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-on-surface/40 backdrop-blur-sm p-4 overflow-y-auto">
+      <div className="w-full max-w-lg bg-surface-container-lowest border border-outline-variant rounded-xl shadow-xl overflow-hidden my-6">
         <div className="flex items-center justify-between px-6 py-4 border-b border-surface-variant bg-surface-container-low">
           <div className="flex items-center gap-2">
             {role === 'customer' ? (
               <ShoppingBasket className="w-5 h-5 text-primary-container" />
+            ) : role === 'developer' ? (
+              <ShieldCheck className="w-5 h-5 text-primary-container" />
             ) : (
               <Store className="w-5 h-5 text-tertiary-container" />
             )}
             <h2 className="font-headline text-lg font-bold text-on-surface">
-              {mode === 'login'
-                ? role === 'customer'
-                  ? t.auth.customerSignIn
-                  : t.auth.retailerSignIn
-                : role === 'customer'
-                  ? t.auth.customerSignUp
-                  : t.auth.retailerSignUp}
+              {role === 'developer'
+                ? t.devSub.landingSignInBtn
+                : mode === 'login'
+                  ? role === 'customer'
+                    ? t.auth.customerSignIn
+                    : t.auth.retailerSignIn
+                  : role === 'customer'
+                    ? t.auth.customerSignUp
+                    : t.auth.retailerSignUp}
             </h2>
           </div>
           <button
@@ -162,7 +211,7 @@ export function AuthModal({
 
         <form onSubmit={handleSubmit} className="p-6 space-y-4">
           {/* Role switch */}
-          <div className="grid grid-cols-2 gap-2 p-1 rounded-lg bg-surface-container">
+          <div className="grid grid-cols-3 gap-1.5 p-1 rounded-lg bg-surface-container">
             <button
               type="button"
               onClick={() => setRole('customer')}
@@ -185,24 +234,41 @@ export function AuthModal({
             >
               {t.feedback.shopOwnerRole}
             </button>
-          </div>
-
-          {/* Mode switch */}
-          <div className="flex items-center justify-between text-xs">
-            <span className="text-on-surface-variant">
-              {mode === 'login' ? t.auth.signInTab : t.auth.registerTab}
-            </span>
             <button
               type="button"
               onClick={() => {
-                setMode(mode === 'login' ? 'register' : 'login');
+                setRole('developer');
+                setMode('login');
                 setError(null);
               }}
-              className="font-semibold text-primary-container hover:underline"
+              className={`py-2 rounded-md text-xs font-semibold transition-colors ${
+                role === 'developer'
+                  ? 'bg-primary-container text-on-primary shadow-sm'
+                  : 'text-on-surface-variant hover:text-on-surface'
+              }`}
             >
-              {mode === 'login' ? t.auth.registerTab : t.auth.signInTab}
+              {t.devSub.roleLabel}
             </button>
           </div>
+
+          {/* Mode switch */}
+          {role !== 'developer' && (
+            <div className="flex items-center justify-between text-xs">
+              <span className="text-on-surface-variant">
+                {mode === 'login' ? t.auth.signInTab : t.auth.registerTab}
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  setMode(mode === 'login' ? 'register' : 'login');
+                  setError(null);
+                }}
+                className="font-semibold text-primary-container hover:underline"
+              >
+                {mode === 'login' ? t.auth.registerTab : t.auth.signInTab}
+              </button>
+            </div>
+          )}
 
           {error && (
             <div className="p-3 rounded-lg bg-error-container text-on-error-container text-xs font-medium">
@@ -375,6 +441,110 @@ export function AuthModal({
                       className="w-full px-3.5 py-2.5 rounded-lg border border-outline-variant bg-surface-container-lowest text-sm focus:outline-none focus:ring-2 focus:ring-primary-container"
                     />
                   </div>
+
+                  {plans.length > 0 && (
+                    <div className="p-3.5 rounded-xl bg-surface-container-low border border-outline-variant space-y-2.5">
+                      <div>
+                        <p className="text-xs font-bold text-on-surface">
+                          {t.devSub.signupPlanTitle}
+                        </p>
+                        <p className="text-[11px] text-on-surface-variant">
+                          {t.devSub.signupPlanHint}
+                        </p>
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-48 overflow-y-auto pr-1">
+                        {plans.map((p) => {
+                          const isSelected = selectedPlanCode === p.code;
+                          return (
+                            <button
+                              key={p.id}
+                              type="button"
+                              onClick={() => setSelectedPlanCode(p.code)}
+                              className={`text-left p-2.5 rounded-lg border transition-colors ${
+                                isSelected
+                                  ? 'border-primary-container bg-secondary-container/60'
+                                  : 'border-outline-variant bg-surface-container-lowest hover:bg-surface-container'
+                              }`}
+                            >
+                              <div className="flex items-center justify-between gap-1">
+                                <span className="text-[11px] font-bold text-primary-container uppercase">
+                                  {p.durationYears >= 1
+                                    ? tf(t.devSub.yearsLabel, { count: p.durationYears })
+                                    : p.billingPeriod}
+                                </span>
+                                {p.discountPercent > 0 && (
+                                  <span className="px-1.5 py-0.5 rounded bg-tertiary-fixed text-tertiary text-[10px] font-bold">
+                                    {tf(t.devSub.saveBadge, { pct: p.discountPercent })}
+                                  </span>
+                                )}
+                              </div>
+                              <p className="text-xs font-bold text-on-surface mt-0.5 truncate">
+                                {p.name}
+                              </p>
+                              <p className="text-xs font-extrabold text-primary tabular-nums">
+                                ₹{p.price.toLocaleString('en-IN')}
+                              </p>
+                            </button>
+                          );
+                        })}
+                      </div>
+
+                      {chosenPlan && chosenPlan.price > 0 && (
+                        <div className="pt-2 border-t border-outline-variant/70 space-y-2">
+                          <div className="grid grid-cols-3 gap-1.5">
+                            {(['UPI', 'Credit Card', 'Debit Card'] as const).map((pm) => (
+                              <button
+                                key={pm}
+                                type="button"
+                                onClick={() => setPlanPayMethod(pm)}
+                                className={`py-1.5 rounded-md text-[11px] font-semibold ${
+                                  planPayMethod === pm
+                                    ? 'bg-primary-container text-on-primary'
+                                    : 'bg-surface-container-lowest border border-outline-variant text-on-surface-variant'
+                                }`}
+                              >
+                                {pm}
+                              </button>
+                            ))}
+                          </div>
+                          {planPayMethod === 'UPI' ? (
+                            <input
+                              required
+                              value={upiId}
+                              onChange={(e) => setUpiId(e.target.value)}
+                              placeholder="retailer@okicici"
+                              className="w-full px-3 py-2 rounded-lg border border-outline-variant bg-surface-container-lowest text-xs"
+                            />
+                          ) : (
+                            <div className="grid grid-cols-3 gap-2">
+                              <input
+                                required
+                                value={cardHolder}
+                                onChange={(e) => setCardHolder(e.target.value)}
+                                placeholder={t.auth.fullName}
+                                className="px-2.5 py-2 rounded-lg border border-outline-variant bg-surface-container-lowest text-xs"
+                              />
+                              <input
+                                required
+                                maxLength={4}
+                                value={cardLast4}
+                                onChange={(e) => setCardLast4(e.target.value)}
+                                placeholder="4242"
+                                className="px-2.5 py-2 rounded-lg border border-outline-variant bg-surface-container-lowest text-xs tabular-nums"
+                              />
+                              <input
+                                required
+                                value={cardExpiry}
+                                onChange={(e) => setCardExpiry(e.target.value)}
+                                placeholder="12/28"
+                                className="px-2.5 py-2 rounded-lg border border-outline-variant bg-surface-container-lowest text-xs tabular-nums"
+                              />
+                            </div>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  )}
                 </>
               )}
             </>

@@ -661,6 +661,7 @@ export function RetailerSubscriptionsAndBillingTab({
 }: SubscriptionsAndBillingTabProps) {
   const { t, tf } = useI18n();
   const [busy, setBusy] = useState(false);
+  const [periodFilter, setPeriodFilter] = useState<'all' | 'yearly' | 'monthly'>('all');
 
   async function handleSelectPlan(planCode: string, price: number) {
     setBusy(true);
@@ -740,8 +741,37 @@ export function RetailerSubscriptionsAndBillingTab({
               )}
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
-            {subscriptionOverview.plans.map((plan) => {
+          <div className="flex flex-wrap items-center gap-2">
+            {(
+              [
+                { key: 'all', label: t.devSub.filterAll },
+                { key: 'yearly', label: t.devSub.filterYearly },
+                { key: 'monthly', label: t.devSub.filterMonthly },
+              ] as const
+            ).map((opt) => (
+              <button
+                key={opt.key}
+                type="button"
+                onClick={() => setPeriodFilter(opt.key)}
+                className={`px-3 py-1.5 rounded-full text-xs font-bold transition-colors ${
+                  periodFilter === opt.key
+                    ? 'bg-primary-container text-on-primary'
+                    : 'bg-surface border border-outline-variant text-on-surface-variant hover:bg-surface-container'
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            {subscriptionOverview.plans
+              .filter((plan) => {
+                if (periodFilter === 'yearly') return plan.durationYears >= 1;
+                if (periodFilter === 'monthly') return plan.durationYears === 0;
+                return true;
+              })
+              .map((plan) => {
               const active = plan.code === subscriptionOverview.subscription.planCode;
               return (
                 <div
@@ -753,14 +783,26 @@ export function RetailerSubscriptionsAndBillingTab({
                   }`}
                 >
                   <div className="space-y-1">
-                    <span className="text-[11px] font-bold text-tertiary uppercase">
-                      {plan.billingPeriod}
-                    </span>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[11px] font-bold text-tertiary uppercase">
+                        {plan.durationYears >= 1
+                          ? tf(t.devSub.yearsLabel, { count: plan.durationYears })
+                          : plan.billingPeriod}
+                      </span>
+                      {plan.discountPercent > 0 && (
+                        <span className="px-2 py-0.5 rounded-full bg-tertiary-fixed text-tertiary text-[10px] font-bold">
+                          {tf(t.devSub.saveBadge, { pct: plan.discountPercent })}
+                        </span>
+                      )}
+                    </div>
                     <h3 className="font-headline font-bold text-sm text-on-surface">
                       {plan.name}
                     </h3>
                     <p className="font-headline text-xl font-extrabold text-primary-container tabular-nums">
-                      ₹{plan.price}
+                      ₹{plan.price.toLocaleString('en-IN')}
+                    </p>
+                    <p className="text-[11px] text-on-surface-variant tabular-nums">
+                      {tf(t.devSub.monthsLabel, { count: plan.durationMonths })}
                     </p>
                     <ul className="space-y-1 text-[11px] text-on-surface-variant pt-1">
                       {plan.features.map((f) => (

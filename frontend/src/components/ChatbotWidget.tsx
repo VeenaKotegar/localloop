@@ -3,6 +3,8 @@ import {
   Bot,
   Check,
   MessageCircle,
+  Mic,
+  MicOff,
   Plus,
   Send,
   ShoppingBag,
@@ -10,7 +12,14 @@ import {
   X,
 } from 'lucide-react';
 import { api, ApiError } from '../api/client';
-import { useI18n } from '../i18n';
+import { isIndianLanguageCode, useI18n } from '../i18n';
+import {
+  extractTranscriptFromEvent,
+  getSpeechRecognitionCtor,
+  isSpeechRecognitionSupported,
+  mergeVoiceTranscript,
+  type SpeechRecognitionInstance,
+} from '../utils/speech';
 import type {
   AuthUser,
   ChatbotProductMatch,
@@ -57,18 +66,59 @@ function renderFormattedText(text: string, isCustomer: boolean) {
 }
 
 export function ChatbotWidget({ user, onCartUpdated, onOpenCart }: ChatbotWidgetProps) {
-  const { lang, t, tf, regionLabel } = useI18n();
+  const { lang, languageMeta, languages, setLang, t, tf, regionLabel } = useI18n();
   const [open, setOpen] = useState(false);
   const [regionScope, setRegionScope] = useState<Region | 'All'>('All');
   const [input, setInput] = useState('');
   const [busy, setBusy] = useState(false);
+  const [listening, setListening] = useState(false);
+  const [voiceNotice, setVoiceNotice] = useState<string | null>(null);
   const [addingProductId, setAddingProductId] = useState<string | null>(null);
   const [addedProductIds, setAddedProductIds] = useState<Record<string, boolean>>({});
   const [cartNotice, setCartNotice] = useState<string | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const scrollRef = useRef<HTMLDivElement | null>(null);
+  const recognitionRef = useRef<SpeechRecognitionInstance | null>(null);
+  const voiceBaseDraftRef = useRef<string>('');
+  const userKeyRef = useRef<string>('');
+  const speechSupported = isSpeechRecognitionSupported();
+
+  const stopVoiceCapture = useRef(() => {
+    if (recognitionRef.current) {
+      try {
+        recognitionRef.current.stop();
+      } catch {
+        // ignore stop errors when already stopped
+      }
+      recognitionRef.current = null;
+    }
+    setListening(false);
+  });
 
   useEffect(() => {
+    return () => {
+      if (recognitionRef.current) {
+        try {
+          recognitionRef.current.abort();
+        } catch {
+          // ignore cleanup abort errors
+        }
+        recognitionRef.current = null;
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!open && listening) {
+      stopVoiceCapture.current();
+    }
+  }, [open, listening]);
+
+  useEffect(() => {
+    const nextUserKey = `${user?.sub ?? 'guest'}:${user?.role ?? 'guest'}`;
+    const isSameUser = userKeyRef.current === nextUserKey;
+    userKeyRef.current = nextUserKey;
+
     const greeting =
       user?.role === 'retailer'
         ? tf(t.chatbot.greetRetailer, { name: user.name })
@@ -123,16 +173,24 @@ export function ChatbotWidget({ user, onCartUpdated, onOpenCart }: ChatbotWidget
       },
     ];
 
-    setMessages([
-      {
-        id: 'welcome',
-        sender: 'bot',
-        text: greeting,
-        suggestions: user?.role === 'retailer' ? retailerSuggestions : guestSuggestions,
-      },
-    ]);
-    setAddedProductIds({});
-    setCartNotice(null);
+    const welcomeMessage: ChatMessage = {
+      id: 'welcome',
+      sender: 'bot',
+      text: greeting,
+      suggestions: user?.role === 'retailer' ? retailerSuggestions : guestSuggestions,
+    };
+
+    if (!isSameUser) {
+      setMessages([welcomeMessage]);
+      setAddedProductIds({});
+      setCartNotice(null);
+    } else {
+      setMessages((prev) =>
+        prev.length === 0
+          ? [welcomeMessage]
+          : prev.map((m) => (m.id === 'welcome' ? welcomeMessage : m)),
+      );
+    }
   }, [user?.sub, user?.role, user?.name, lang, t, tf]);
 
   useEffect(() => {
@@ -144,6 +202,11 @@ export function ChatbotWidget({ user, onCartUpdated, onOpenCart }: ChatbotWidget
   async function sendQuery(queryText: string) {
     const trimmed = queryText.trim();
     if (!trimmed || busy) return;
+
+    if (listening) {
+      stopVoiceCapture.current();
+    }
+    setVoiceNotice(null);
 
     const userMsg: ChatMessage = {
       id: `u-${Date.now()}`,
@@ -161,6 +224,9 @@ export function ChatbotWidget({ user, onCartUpdated, onOpenCart }: ChatbotWidget
         region: regionScope,
         language: lang,
       });
+      if (res.switchLanguage && isIndianLanguageCode(res.switchLanguage) && res.switchLanguage !== lang) {
+        setLang(res.switchLanguage);
+      }
       const botMsg: ChatMessage = {
         id: `b-${Date.now()}`,
         sender: 'bot',
@@ -213,6 +279,55 @@ export function ChatbotWidget({ user, onCartUpdated, onOpenCart }: ChatbotWidget
     }
   }
 
+  function handleToggleVoice() {
+    if (listening) {
+      stopVoiceCapture.current();
+      return;
+    }
+    const Ctor = getSpeechRecognitionCtor();
+    if (!Ctor) {
+      setVoiceNotice(t.chatbot.voiceUnsupported);
+      return;
+    }
+    setVoiceNotice(null);
+    voiceBaseDraftRef.current = input;
+    try {
+      const recognition = new Ctor();
+      recognition.lang = languageMeta.speechLang;
+      recognition.interimResults = true;
+      recognition.continuous = false;
+      recognition.maxAlternatives = 1;
+      recognition.onstart = () => {
+        setListening(true);
+      };
+      recognition.onresult = (event) => {
+        const { transcript } = extractTranscriptFromEvent(event);
+        if (transcript) {
+          setInput(mergeVoiceTranscript(voiceBaseDraftRef.current, transcript));
+        }
+      };
+      recognition.onerror = (event) => {
+        if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
+          setVoiceNotice(t.chatbot.voiceDenied);
+        } else if (event.error === 'no-speech') {
+          setVoiceNotice(t.chatbot.voiceNoSpeech);
+        }
+        setListening(false);
+        recognitionRef.current = null;
+      };
+      recognition.onend = () => {
+        setListening(false);
+        recognitionRef.current = null;
+      };
+      recognitionRef.current = recognition;
+      recognition.start();
+    } catch {
+      setVoiceNotice(t.chatbot.voiceUnsupported);
+      setListening(false);
+      recognitionRef.current = null;
+    }
+  }
+
   function handleSubmit(e: FormEvent) {
     e.preventDefault();
     void sendQuery(input);
@@ -255,14 +370,34 @@ export function ChatbotWidget({ user, onCartUpdated, onOpenCart }: ChatbotWidget
                 <p className="text-[11px] opacity-85">{t.chatbot.subtitle}</p>
               </div>
             </div>
-            <button
-              type="button"
-              onClick={() => setOpen(false)}
-              aria-label={t.common.close}
-              className="p-1.5 rounded-lg hover:bg-white/15 transition-colors"
-            >
-              <X className="w-4 h-4" />
-            </button>
+            <div className="flex items-center gap-1.5">
+              <select
+                aria-label={t.common.languageLabel}
+                value={lang}
+                onChange={(e) => {
+                  const next = e.target.value;
+                  if (isIndianLanguageCode(next)) {
+                    if (listening) stopVoiceCapture.current();
+                    setLang(next);
+                  }
+                }}
+                className="px-1.5 py-1 rounded-md text-[10px] font-semibold bg-white/15 text-white border border-white/25 focus:outline-none cursor-pointer"
+              >
+                {languages.map((opt) => (
+                  <option key={opt.code} value={opt.code} className="text-on-surface bg-surface-container-lowest">
+                    {opt.nativeName}
+                  </option>
+                ))}
+              </select>
+              <button
+                type="button"
+                onClick={() => setOpen(false)}
+                aria-label={t.common.close}
+                className="p-1.5 rounded-lg hover:bg-white/15 transition-colors"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
           </div>
 
           <div
@@ -467,9 +602,34 @@ export function ChatbotWidget({ user, onCartUpdated, onOpenCart }: ChatbotWidget
             </div>
           )}
 
+          {(listening || voiceNotice) && (
+            <div
+              className={`px-3 py-1.5 border-t flex items-center justify-between gap-2 text-[11px] font-medium ${
+                listening
+                  ? 'bg-tertiary-fixed text-tertiary border-tertiary-fixed-dim'
+                  : 'bg-error-container/60 text-on-error-container border-outline-variant'
+              }`}
+            >
+              <span className="truncate">
+                {listening
+                  ? tf(t.chatbot.voiceListening, { lang: languageMeta.nativeName })
+                  : voiceNotice}
+              </span>
+              {listening && (
+                <button
+                  type="button"
+                  onClick={() => stopVoiceCapture.current()}
+                  className="font-bold underline shrink-0"
+                >
+                  {t.chatbot.voiceStop}
+                </button>
+              )}
+            </div>
+          )}
+
           <form
             onSubmit={handleSubmit}
-            className={`p-2.5 border-t flex items-center gap-2 ${
+            className={`p-2.5 border-t flex items-center gap-1.5 ${
               isCustomer
                 ? 'border-zinc-200 bg-white'
                 : 'border-outline-variant bg-surface-container-lowest'
@@ -479,12 +639,34 @@ export function ChatbotWidget({ user, onCartUpdated, onOpenCart }: ChatbotWidget
               value={input}
               onChange={(e) => setInput(e.target.value)}
               placeholder={t.chatbot.placeholder}
-              className={`flex-1 px-3 py-2 rounded-xl border text-xs focus:outline-none focus:ring-2 ${
+              className={`flex-1 min-w-0 px-3 py-2 rounded-xl border text-xs focus:outline-none focus:ring-2 ${
                 isCustomer
                   ? 'border-zinc-200 bg-zinc-50 focus:bg-white focus:ring-emerald-500'
                   : 'border-outline-variant bg-surface focus:ring-primary-container'
               }`}
             />
+            <button
+              type="button"
+              disabled={!speechSupported || busy}
+              onClick={handleToggleVoice}
+              title={
+                !speechSupported
+                  ? t.chatbot.voiceUnsupported
+                  : listening
+                    ? t.chatbot.voiceStop
+                    : t.chatbot.voiceStart
+              }
+              aria-label={listening ? t.chatbot.voiceStop : t.chatbot.voiceStart}
+              className={`p-2 rounded-xl border transition-colors disabled:opacity-45 ${
+                listening
+                  ? 'bg-error text-on-primary border-error animate-pulse'
+                  : isCustomer
+                    ? 'bg-zinc-100 hover:bg-zinc-200 text-zinc-700 border-zinc-200'
+                    : 'bg-surface-container-low hover:bg-surface-container text-on-surface border-outline-variant'
+              }`}
+            >
+              {listening ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
+            </button>
             <button
               type="submit"
               disabled={busy || !input.trim()}

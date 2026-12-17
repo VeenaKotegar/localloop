@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { api, getSavedToken, setSavedToken } from './api/client';
 import { ChatbotWidget } from './components/ChatbotWidget';
 import { CustomerDashboard } from './pages/CustomerDashboard';
+import { DeveloperDashboard } from './pages/DeveloperDashboard';
 import { LandingPage } from './pages/LandingPage';
 import { RetailerDashboard } from './pages/RetailerDashboard';
 import type { AuthResponse, AuthUser, MarketplaceSummary } from './types';
@@ -87,6 +88,15 @@ export function App() {
           onDemoReset={handleDemoReset}
         />
         <ChatbotWidget user={null} />
+      </>
+    );
+  }
+
+  if (user.role === 'developer') {
+    return (
+      <>
+        <DeveloperDashboard user={user} onLogout={handleLogout} />
+        <ChatbotWidget user={user} />
       </>
     );
   }

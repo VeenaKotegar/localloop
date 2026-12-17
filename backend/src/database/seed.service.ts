@@ -514,7 +514,19 @@ export class SeedService implements OnModuleInit {
     if (Number(existing.rows[0]?.count ?? '0') === 0) {
       await this.resetDemoData();
       this.logger.log('Seeded initial LOCALLOOP Bengaluru demo dataset');
+    } else {
+      await this.ensureDemoDeveloper(this.db);
     }
+  }
+
+  private async ensureDemoDeveloper(runner: DbRunner): Promise<void> {
+    const demoPinHash = hashPin('1234');
+    await runner.query(
+      `INSERT INTO profiles (role, name, phone, pincode, region, locality, pin_hash, is_demo)
+       VALUES ('developer', 'Veena Platform Developer', '9876500000', '560001', 'Bangalore City', 'MG Rd, Bengaluru', $1, true)
+       ON CONFLICT (phone) DO NOTHING`,
+      [demoPinHash],
+    );
   }
 
   private async ensureExtensionCatalog(runner: DbRunner): Promise<void> {
@@ -526,15 +538,31 @@ export class SeedService implements OnModuleInit {
 
     await runner.query(
       `INSERT INTO subscription_plans (
-         code, name, tier, billing_period, price, duration_months,
+         code, name, tier, billing_period, price, duration_months, duration_years, discount_percent,
          max_active_promotions, max_active_group_deals, analytics_enabled, features
        ) VALUES
-         ('free-starter', 'Free Starter', 'Free', 'Monthly', 0, 1, 1, 2, false, '["Basic store listing", "1 active promotion", "2 concurrent group deals"]'::jsonb),
-         ('standard-monthly', 'Standard Growth (Monthly)', 'Standard', 'Monthly', 299, 1, 3, 5, true, '["Demand prediction", "3 active promotions", "5 concurrent group deals", "Brand profile & multi-branch"]'::jsonb),
-         ('standard-annual', 'Standard Growth (1 Year)', 'Standard', 'Annual', 2990, 12, 3, 5, true, '["Save 2 months on annual billing", "Demand prediction", "3 active promotions", "5 concurrent group deals"]'::jsonb),
-         ('premium-monthly', 'Premium Partner (Monthly)', 'Premium', 'Monthly', 699, 1, 10, 15, true, '["Up to 10 promotions", "15 concurrent group deals", "Priority Store of the Day", "Full analytics"]'::jsonb),
-         ('premium-annual', 'Premium Partner (1 Year)', 'Premium', 'Annual', 6990, 12, 10, 15, true, '["Save ₹1,398 annually", "10 active promotions", "15 concurrent group deals", "Full analytics"]'::jsonb)
-       ON CONFLICT (code) DO NOTHING`,
+         ('free-starter', 'Free Starter', 'Free', 'Monthly', 0, 1, 0, 0, 1, 2, false, '["Basic store listing", "1 active promotion", "2 concurrent group deals"]'::jsonb),
+         ('standard-monthly', 'Standard Growth (Monthly)', 'Standard', 'Monthly', 299, 1, 0, 0, 3, 5, true, '["Demand prediction", "3 active promotions", "5 concurrent group deals", "Brand profile & multi-branch"]'::jsonb),
+         ('standard-annual', 'Standard Growth (1 Year)', 'Standard', 'Annual', 2990, 12, 1, 17, 3, 5, true, '["Save 2 months on annual billing", "Demand prediction", "3 active promotions", "5 concurrent group deals"]'::jsonb),
+         ('standard-2yr', 'Standard Growth (2 Years)', 'Standard', '2-Year', 5083, 24, 2, 15, 3, 5, true, '["Save 15% on 2-year lock-in", "Demand prediction", "3 active promotions", "5 concurrent group deals"]'::jsonb),
+         ('standard-3yr', 'Standard Growth (3 Years)', 'Standard', '3-Year', 6728, 36, 3, 25, 3, 5, true, '["Save 25% on 3-year license", "Demand prediction", "3 active promotions", "5 concurrent group deals"]'::jsonb),
+         ('premium-monthly', 'Premium Partner (Monthly)', 'Premium', 'Monthly', 699, 1, 0, 0, 10, 15, true, '["Up to 10 promotions", "15 concurrent group deals", "Priority Store of the Day", "Full analytics"]'::jsonb),
+         ('premium-annual', 'Premium Partner (1 Year)', 'Premium', 'Annual', 6990, 12, 1, 17, 10, 15, true, '["Save ₹1,398 annually", "10 active promotions", "15 concurrent group deals", "Full analytics"]'::jsonb),
+         ('premium-2yr', 'Premium Partner (2 Years)', 'Premium', '2-Year', 11883, 24, 2, 15, 10, 15, true, '["Save 15% on 2-year license", "10 promotions", "15 group deals", "Priority Store of the Day"]'::jsonb),
+         ('premium-3yr', 'Premium Partner (3 Years)', 'Premium', '3-Year', 15728, 36, 3, 25, 10, 15, true, '["Save 25% on 3-year license", "10 promotions", "15 group deals", "Priority Store of the Day"]'::jsonb)
+       ON CONFLICT (code) DO UPDATE SET
+         name = EXCLUDED.name,
+         tier = EXCLUDED.tier,
+         billing_period = EXCLUDED.billing_period,
+         price = EXCLUDED.price,
+         duration_months = EXCLUDED.duration_months,
+         duration_years = EXCLUDED.duration_years,
+         discount_percent = EXCLUDED.discount_percent,
+         max_active_promotions = EXCLUDED.max_active_promotions,
+         max_active_group_deals = EXCLUDED.max_active_group_deals,
+         analytics_enabled = EXCLUDED.analytics_enabled,
+         features = EXCLUDED.features,
+         active = true`,
     );
   }
 
@@ -591,7 +619,16 @@ export class SeedService implements OnModuleInit {
       );
       const meenakshiId = meenakshiRes.rows[0].id;
 
+      const devRes = await tx.query<{ id: string }>(
+        `INSERT INTO profiles (role, name, phone, pincode, region, locality, pin_hash, is_demo)
+         VALUES ('developer', 'Veena Platform Developer', '9876500000', '560001', 'Bangalore City', 'MG Rd, Bengaluru', $1, true)
+         RETURNING id`,
+        [demoPinHash],
+      );
+      const developerId = devRes.rows[0].id;
+
       const storeIdByName = new Map<string, string>();
+      const ownerIdByStoreName = new Map<string, string>();
       let muruganOwnerId = '';
 
       for (const s of DEMO_STORES) {
@@ -602,6 +639,7 @@ export class SeedService implements OnModuleInit {
           [s.ownerName, s.ownerPhone, s.pincode, s.region, s.locality, demoPinHash, Boolean(s.isDemoOwner)],
         );
         const ownerId = ownerRes.rows[0].id;
+        ownerIdByStoreName.set(s.storeName, ownerId);
         if (s.isDemoOwner) {
           muruganOwnerId = ownerId;
         }
@@ -918,6 +956,37 @@ export class SeedService implements OnModuleInit {
           `INSERT INTO subscription_events (subscription_id, event_type, description)
            VALUES ($1, 'ACTIVATED', 'Seeded 1-Year Standard Growth subscription (Simulated Billing)')`,
           [subRes.rows[0].id],
+        );
+      }
+
+      // Seed multi-year 2-Year developer license on Devanahalli Farm Organics
+      const ruralStoreId = storeIdByName.get('Devanahalli Farm Organics');
+      const ruralOwnerId = ownerIdByStoreName.get('Devanahalli Farm Organics');
+      const twoYrPlanRes = await tx.query<{ id: string; name: string; price: string | number }>(
+        `SELECT id, name, price FROM subscription_plans WHERE code = 'standard-2yr'`,
+      );
+      if (ruralStoreId && ruralOwnerId && twoYrPlanRes.rows[0]) {
+        const p2 = twoYrPlanRes.rows[0];
+        const sub2Res = await tx.query<{ id: string }>(
+          `INSERT INTO retailer_subscriptions (
+             store_id, owner_id, plan_id, plan_name_snapshot, tier, billing_period,
+             price_snapshot, status, auto_renew, starts_at, ends_at, assigned_by_profile_id
+           ) VALUES (
+             $1, $2, $3, $4, 'Standard', '2-Year', $5, 'Active', true,
+             now() - interval '10 days', now() + interval '720 days', $6
+           ) RETURNING id`,
+          [ruralStoreId, ruralOwnerId, p2.id, p2.name, Number(p2.price), developerId],
+        );
+        await tx.query(
+          `INSERT INTO subscription_invoices (
+             subscription_id, store_id, invoice_code, amount, status, due_at, paid_at
+           ) VALUES ($1, $2, 'INV-DEV-2YR1', $3, 'SimulatedPaid', now() - interval '10 days', now() - interval '10 days')`,
+          [sub2Res.rows[0].id, ruralStoreId, Number(p2.price)],
+        );
+        await tx.query(
+          `INSERT INTO subscription_events (subscription_id, event_type, description)
+           VALUES ($1, 'DEVELOPER_ASSIGNED', 'Seeded 2-Year developer shop owner license (15% multi-year savings)')`,
+          [sub2Res.rows[0].id],
         );
       }
 

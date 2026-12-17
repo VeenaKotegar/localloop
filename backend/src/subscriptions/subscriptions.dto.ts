@@ -1,8 +1,18 @@
-import { IsIn, IsOptional, IsString } from 'class-validator';
+import {
+  IsBoolean,
+  IsIn,
+  IsInt,
+  IsNotEmpty,
+  IsOptional,
+  IsString,
+  Max,
+  MaxLength,
+  Min,
+  ValidateNested,
+} from 'class-validator';
 import { Type } from 'class-transformer';
-import { ValidateNested } from 'class-validator';
 import { PaymentDetailsDto } from '../orders/orders.dto';
-import type { PaymentMethod } from '../common/types';
+import type { PaymentMethod, SubscriptionStatus } from '../common/types';
 
 export class CheckoutSubscriptionDto {
   @IsString()
@@ -16,4 +26,40 @@ export class CheckoutSubscriptionDto {
   @ValidateNested()
   @Type(() => PaymentDetailsDto)
   paymentDetails?: PaymentDetailsDto;
+}
+
+export class DeveloperAssignPlanDto {
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(64)
+  planCode!: string;
+
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(5)
+  extendYears?: number;
+
+  @IsOptional()
+  @IsBoolean()
+  autoRenew?: boolean;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(240)
+  notes?: string;
+}
+
+export class DeveloperUpdateStatusDto {
+  @IsIn(['Trial', 'Active', 'PastDue', 'Expired', 'Cancelled'])
+  status!: SubscriptionStatus;
+
+  @IsOptional()
+  @IsBoolean()
+  autoRenew?: boolean;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(240)
+  notes?: string;
 }

@@ -1,8 +1,24 @@
-import { Body, Controller, Get, Post, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  ParseUUIDPipe,
+  Patch,
+  Post,
+  UseGuards,
+} from '@nestjs/common';
 import { AuthGuard, RolesGuard } from '../auth/auth.guards';
 import { CurrentUser, Roles } from '../auth/auth.decorators';
-import type { AuthUser } from '../common/types';
-import { CheckoutSubscriptionDto } from './subscriptions.dto';
+import type {
+  AuthUser,
+  DeveloperSubscriptionOverviewView,
+} from '../common/types';
+import {
+  CheckoutSubscriptionDto,
+  DeveloperAssignPlanDto,
+  DeveloperUpdateStatusDto,
+} from './subscriptions.dto';
 import {
   SubscriptionOverview,
   SubscriptionPlanView,
@@ -47,5 +63,34 @@ export class SubscriptionsController {
   @Roles('retailer')
   renew(@CurrentUser() user: AuthUser): Promise<SubscriptionOverview> {
     return this.subscriptionsService.renewPlan(user);
+  }
+
+  @Get('developer/overview')
+  @UseGuards(AuthGuard, RolesGuard)
+  @Roles('developer')
+  getDeveloperOverview(): Promise<DeveloperSubscriptionOverviewView> {
+    return this.subscriptionsService.getDeveloperOverview();
+  }
+
+  @Post('developer/stores/:storeId/assign')
+  @UseGuards(AuthGuard, RolesGuard)
+  @Roles('developer')
+  assignStorePlan(
+    @CurrentUser() user: AuthUser,
+    @Param('storeId', ParseUUIDPipe) storeId: string,
+    @Body() dto: DeveloperAssignPlanDto,
+  ): Promise<DeveloperSubscriptionOverviewView> {
+    return this.subscriptionsService.developerAssignStorePlan(user, storeId, dto);
+  }
+
+  @Patch('developer/stores/:storeId/status')
+  @UseGuards(AuthGuard, RolesGuard)
+  @Roles('developer')
+  updateStoreStatus(
+    @CurrentUser() user: AuthUser,
+    @Param('storeId', ParseUUIDPipe) storeId: string,
+    @Body() dto: DeveloperUpdateStatusDto,
+  ): Promise<DeveloperSubscriptionOverviewView> {
+    return this.subscriptionsService.developerUpdateStoreStatus(user, storeId, dto);
   }
 }
