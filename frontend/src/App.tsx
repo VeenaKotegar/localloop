@@ -10,6 +10,8 @@ export function App() {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [summary, setSummary] = useState<MarketplaceSummary | null>(null);
   const [initializing, setInitializing] = useState(true);
+  const [cartRefreshToken, setCartRefreshToken] = useState(0);
+  const [openCartSignal, setOpenCartSignal] = useState(0);
 
   const loadSummary = useCallback(async () => {
     try {
@@ -96,8 +98,14 @@ export function App() {
         user={user}
         summary={summary}
         onLogout={handleLogout}
+        cartRefreshToken={cartRefreshToken}
+        openCartSignal={openCartSignal}
       />
-      <ChatbotWidget user={user} />
+      <ChatbotWidget
+        user={user}
+        onCartUpdated={() => setCartRefreshToken((n) => n + 1)}
+        onOpenCart={() => setOpenCartSignal((n) => n + 1)}
+      />
     </>
   );
 }

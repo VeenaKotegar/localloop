@@ -317,7 +317,7 @@ export class ChatbotService {
         const top = matches.slice(0, 4);
         const lines = top.map(
           (p) =>
-            `• **${p.name}** at ${p.storeName} (${p.storeRegion}) — **₹${p.price}** (${p.stock > 0 ? `${p.stock} in stock` : 'Out of stock'})`,
+            `• **${p.name}** at ${p.storeName} (${p.storeRegion}) — **₹${p.price}** (${p.availableStock > 0 ? `${p.availableStock} in stock` : 'Out of stock'})`,
         );
         return {
           reply: `Found **${matches.length}** matching item${matches.length === 1 ? '' : 's'}${regionFilter ? ` in ${regionFilter}` : ''}:\n${lines.join('\n')}`,
@@ -328,7 +328,7 @@ export class ChatbotService {
             storeName: p.storeName,
             storeRegion: p.storeRegion,
             price: p.price,
-            stock: p.stock,
+            stock: p.availableStock,
           })),
         };
       }
@@ -365,7 +365,7 @@ export class ChatbotService {
         const top = matches.slice(0, 4);
         const lines = top.map(
           (p) =>
-            `• **${p.name}** at ${p.storeName} (${p.storeRegion}) — **₹${p.price}** (${p.stock > 0 ? `${p.stock} in stock` : 'Out of stock'})`,
+            `• **${p.name}** at ${p.storeName} (${p.storeRegion}) — **₹${p.price}** (${p.availableStock > 0 ? `${p.availableStock} in stock` : 'Out of stock'})`,
         );
         return {
           reply: `Here is what is available nearby for "${searchQuery}":\n${lines.join('\n')}`,
@@ -376,7 +376,7 @@ export class ChatbotService {
             storeName: p.storeName,
             storeRegion: p.storeRegion,
             price: p.price,
-            stock: p.stock,
+            stock: p.availableStock,
           })),
         };
       }

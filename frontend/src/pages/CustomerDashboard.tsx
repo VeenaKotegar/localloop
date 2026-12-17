@@ -91,12 +91,16 @@ interface CustomerDashboardProps {
   user: AuthUser;
   summary: MarketplaceSummary | null;
   onLogout: () => void;
+  cartRefreshToken?: number;
+  openCartSignal?: number;
 }
 
 export function CustomerDashboard({
   user,
   summary,
   onLogout,
+  cartRefreshToken = 0,
+  openCartSignal = 0,
 }: CustomerDashboardProps) {
   const [tab, setTab] = useState<CustomerTab>('shop');
   const [search, setSearch] = useState('');
@@ -202,7 +206,13 @@ export function CustomerDashboard({
 
   useEffect(() => {
     void refreshCore();
-  }, [refreshCore]);
+  }, [refreshCore, cartRefreshToken]);
+
+  useEffect(() => {
+    if (openCartSignal > 0) {
+      setCartOpen(true);
+    }
+  }, [openCartSignal]);
 
   useEffect(() => {
     if (tab !== 'radar') return;
