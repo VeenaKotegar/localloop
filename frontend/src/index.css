@@ -2,6 +2,14 @@
 @tailwind components;
 @tailwind utilities;
 
+:root {
+  --coss-canvas: #fafafa;
+  --coss-card: #ffffff;
+  --coss-border: rgba(9, 9, 11, 0.08);
+  --coss-emerald: #059669;
+  --coss-ink: #09090b;
+}
+
 @layer utilities {
   .tabular-nums {
     font-variant-numeric: tabular-nums;
@@ -12,5 +20,8 @@
   .no-scrollbar {
     -ms-overflow-style: none;
     scrollbar-width: none;
+  }
+  .coss-hairline {
+    border-color: var(--coss-border);
   }
 }

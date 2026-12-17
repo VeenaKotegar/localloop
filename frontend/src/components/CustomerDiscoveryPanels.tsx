@@ -75,116 +75,117 @@ export function CompareModal({
   }, [query, anchorProductId, regionFilter, localityFilter, includeOutOfStock, sort]);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-on-surface/45 backdrop-blur-sm p-4">
-      <div className="w-full max-w-4xl max-h-[88vh] bg-surface-container-lowest border border-outline-variant rounded-2xl shadow-2xl flex flex-col overflow-hidden">
-        <div className="px-6 py-4 bg-surface-container-low border-b border-outline-variant flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5">
-            <Scale className="w-5 h-5 text-primary-container" />
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/50 backdrop-blur-sm p-3 sm:p-4">
+      <div className="w-full max-w-3xl max-h-[86vh] bg-white border border-zinc-200 rounded-xl shadow-2xl flex flex-col overflow-hidden">
+        <div className="px-4 py-3 bg-zinc-50 border-b border-zinc-200 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <span className="w-7 h-7 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200 flex items-center justify-center">
+              <Scale className="w-4 h-4" />
+            </span>
             <div>
-              <h2 className="font-headline font-bold text-lg text-on-surface">
-                Compare Neighbourhood Offers
+              <h2 className="font-headline font-bold text-sm text-zinc-950">
+                Compare Nearby Shops
               </h2>
-              <p className="text-xs text-on-surface-variant">
-                Live API prices &amp; shelf stock with exact variant labelling
+              <p className="text-[11px] text-zinc-500">
+                Live prices, distance &amp; shelf stock across neighbourhood stores
               </p>
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-lg hover:bg-surface-container"
+            className="p-1.5 rounded-lg text-zinc-500 hover:bg-zinc-200/60 hover:text-zinc-900"
             aria-label="Close comparison"
           >
-            <X className="w-5 h-5" />
+            <X className="w-4 h-4" />
           </button>
         </div>
 
-        <div className="p-4 border-b border-outline-variant flex flex-wrap items-center gap-3 bg-surface/50">
+        <div className="p-3 border-b border-zinc-200 flex flex-wrap items-center gap-2 bg-white">
           <input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Compare item (e.g. Rice, Oil, Coffee)..."
-            className="flex-1 min-w-[12rem] px-3.5 py-2 rounded-xl border border-outline-variant bg-surface-container-lowest text-xs"
+            className="flex-1 min-w-[11rem] px-3 py-1.5 rounded-lg border border-zinc-200 bg-zinc-50 text-xs text-zinc-900 focus:outline-none focus:ring-2 focus:ring-emerald-500"
           />
           <select
             value={sort}
             onChange={(e) =>
               setSort(e.target.value as 'lowest_price' | 'nearest' | 'highest_stock' | 'rating')
             }
-            className="px-3 py-2 rounded-xl border border-outline-variant bg-surface-container-lowest text-xs font-medium"
+            className="px-2.5 py-1.5 rounded-lg border border-zinc-200 bg-white text-xs font-medium text-zinc-700"
           >
-            <option value="lowest_price">Sort: Lowest Price</option>
-            <option value="nearest">Sort: Nearest Store</option>
-            <option value="highest_stock">Sort: Highest Stock</option>
-            <option value="rating">Sort: Store Rating</option>
+            <option value="lowest_price">Lowest Price</option>
+            <option value="nearest">Nearest Store</option>
+            <option value="highest_stock">Highest Stock</option>
+            <option value="rating">Store Rating</option>
           </select>
-          <label className="inline-flex items-center gap-1.5 text-xs font-medium text-on-surface-variant cursor-pointer">
+          <label className="inline-flex items-center gap-1.5 text-[11px] font-medium text-zinc-600 cursor-pointer">
             <input
               type="checkbox"
               checked={includeOutOfStock}
               onChange={(e) => setIncludeOutOfStock(e.target.checked)}
-              className="rounded border-outline-variant text-primary-container"
+              className="rounded border-zinc-300 text-emerald-600 focus:ring-emerald-500"
             />
-            <span>Include Out-of-Stock</span>
+            <span>Show out-of-stock</span>
           </label>
         </div>
 
-        <div className="flex-1 overflow-y-auto p-5">
+        <div className="flex-1 overflow-y-auto p-3.5 bg-zinc-50/50">
           {loading ? (
-            <p className="text-sm text-on-surface-variant">Comparing live store inventory...</p>
+            <p className="text-xs text-zinc-500 py-4 text-center">Comparing live store inventory...</p>
           ) : error ? (
-            <p className="text-sm text-error">{error}</p>
+            <p className="text-xs text-rose-600 font-medium">{error}</p>
           ) : !data || data.items.length === 0 ? (
-            <p className="text-sm text-on-surface-variant">
+            <p className="text-xs text-zinc-500 py-6 text-center">
               No matching store offers found. Try a broader item keyword or include out-of-stock listings.
             </p>
           ) : (
-            <div className="space-y-3">
+            <div className="space-y-2">
               {data.items.map((item) => (
                 <div
                   key={item.id}
-                  className="p-4 rounded-xl border border-outline-variant bg-surface-container-lowest flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                  className="p-3 rounded-xl border border-zinc-200/90 bg-white flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                 >
-                  <div className="space-y-1 min-w-0">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <h3 className="font-headline font-bold text-sm text-on-surface">
+                  <div className="space-y-0.5 min-w-0">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <h3 className="font-headline font-bold text-xs sm:text-sm text-zinc-950">
                         {item.name}
                       </h3>
                       <span
-                        className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${
+                        className={`px-2 py-0.5 rounded-md text-[10px] font-semibold ${
                           item.isExactVariantMatch
-                            ? 'bg-secondary-container text-primary-container'
-                            : 'bg-amber-soft text-tertiary'
+                            ? 'bg-emerald-50 text-emerald-700 border border-emerald-200/70'
+                            : 'bg-amber-50 text-amber-800 border border-amber-200/70'
                         }`}
                       >
                         {item.variantLabel}
                       </span>
                     </div>
-                    <p className="text-xs text-on-surface-variant flex flex-wrap items-center gap-2">
-                      <span className="inline-flex items-center gap-1 font-semibold text-on-surface">
-                        <Store className="w-3.5 h-3.5 text-primary-container" />
+                    <p className="text-[11px] text-zinc-500 flex flex-wrap items-center gap-1.5">
+                      <span className="inline-flex items-center gap-1 font-semibold text-zinc-800">
+                        <Store className="w-3 h-3 text-emerald-600" />
                         {item.storeName}
                       </span>
                       <span>· {item.storeLocality} ({item.distanceKm} km)</span>
-                      <span className="inline-flex items-center gap-0.5 text-amber font-bold">
-                        <Star className="w-3 h-3 fill-amber" />
+                      <span className="inline-flex items-center gap-0.5 text-amber-600 font-bold">
+                        <Star className="w-3 h-3 fill-amber-500 text-amber-500" />
                         {item.storeRating.toFixed(1)}
                       </span>
                     </p>
-                    <p className="text-[11px] text-on-surface-variant tabular-nums">
-                      {item.isOutOfStock ? 'OUT OF STOCK' : `${item.availableStock} available`} ·
-                      Pickup &amp; Delivery · Updated{' '}
-                      {new Date(item.updatedAt).toLocaleDateString()}
+                    <p className="text-[10px] text-zinc-400 tabular-nums">
+                      {item.isOutOfStock ? 'OUT OF STOCK' : `${item.availableStock} left`} · Pickup &amp;
+                      Delivery
                     </p>
                   </div>
 
                   <div className="flex items-center gap-3 shrink-0">
                     <div className="text-right tabular-nums">
-                      <p className="font-headline text-lg font-extrabold text-primary">
+                      <p className="font-headline text-sm font-extrabold text-zinc-950">
                         ₹{item.price}
                       </p>
                       {item.mrp > item.price && (
-                        <p className="text-[11px] text-on-surface-variant line-through">
+                        <p className="text-[10px] text-zinc-400 line-through">
                           MRP ₹{item.mrp}
                         </p>
                       )}
@@ -193,9 +194,9 @@ export function CompareModal({
                       type="button"
                       disabled={item.isOutOfStock}
                       onClick={() => onAddToCart(item.id)}
-                      className="px-3.5 py-2 rounded-xl bg-primary-container hover:bg-primary text-on-primary text-xs font-bold disabled:bg-surface-container disabled:text-on-surface-variant"
+                      className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold disabled:bg-zinc-100 disabled:text-zinc-400 transition-colors"
                     >
-                      {item.isOutOfStock ? 'Unavailable' : '+ Add'}
+                      {item.isOutOfStock ? 'Out' : 'ADD'}
                     </button>
                   </div>
                 </div>
@@ -213,6 +214,8 @@ interface ReverseSearchPanelProps {
   localityFilter: string;
   onAddToCart: (productId: string) => void;
   onFallbackToFindIt: (keyword: string) => void;
+  isOpen?: boolean;
+  onToggleOpen?: (nextOpen: boolean) => void;
 }
 
 export function ReverseSearchPanel({
@@ -220,8 +223,16 @@ export function ReverseSearchPanel({
   localityFilter,
   onAddToCart,
   onFallbackToFindIt,
+  isOpen,
+  onToggleOpen,
 }: ReverseSearchPanelProps) {
-  const [open, setOpen] = useState(false);
+  const [internalOpen, setInternalOpen] = useState(false);
+  const open = isOpen !== undefined ? isOpen : internalOpen;
+  const setOpen = (next: boolean) => {
+    if (onToggleOpen) onToggleOpen(next);
+    else setInternalOpen(next);
+  };
+
   const [file, setFile] = useState<File | undefined>(undefined);
   const [hint, setHint] = useState('');
   const [busy, setBusy] = useState(false);
@@ -257,89 +268,91 @@ export function ReverseSearchPanel({
   }
 
   if (!open) {
+    if (isOpen !== undefined) return null;
     return (
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-outline-variant bg-surface-container-lowest hover:bg-surface-container text-xs font-semibold text-primary-container transition-colors"
+        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-zinc-200 bg-white hover:bg-zinc-50 text-xs font-semibold text-zinc-700 transition-colors"
       >
-        <Camera className="w-4 h-4" />
+        <Camera className="w-3.5 h-3.5 text-emerald-600" />
         <span>Search by Photo</span>
       </button>
     );
   }
 
   return (
-    <div className="bg-surface-container-lowest border border-outline-variant rounded-2xl p-5 space-y-4 shadow-sm">
+    <div className="bg-white border border-zinc-200 rounded-xl p-3.5 space-y-3 shadow-sm">
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <Camera className="w-4 h-4 text-primary-container" />
-          <h3 className="font-headline font-bold text-sm text-on-surface">
-            Reverse Search / Photo Lookup
+          <Camera className="w-4 h-4 text-emerald-600" />
+          <h3 className="font-headline font-bold text-xs sm:text-sm text-zinc-950">
+            Visual / Photo Product Lookup
           </h3>
+          <span className="hidden sm:inline-block px-2 py-0.5 rounded bg-zinc-100 text-[10px] font-medium text-zinc-500">
+            Local Adapter
+          </span>
         </div>
         <button
           type="button"
           onClick={() => setOpen(false)}
-          className="text-xs font-semibold text-on-surface-variant hover:underline"
+          className="text-xs font-semibold text-zinc-500 hover:text-zinc-900"
         >
           Close
         </button>
       </div>
 
-      <p className="text-xs text-on-surface-variant bg-surface-container-low px-3 py-2 rounded-lg">
-        Local Metadata Adapter (no external AI Vision key configured): matches uploaded photo filenames/keywords safely and lets you confirm exact store stock or fall back to Find It For Me.
-      </p>
-
-      <form onSubmit={handleSubmit} className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+      <form onSubmit={handleSubmit} className="grid grid-cols-1 sm:grid-cols-3 gap-2">
         <input
           type="file"
           accept="image/png,image/jpeg,image/webp,image/svg+xml"
           onChange={handleFileChange}
-          className="text-xs file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-secondary-container file:text-primary-container file:font-semibold"
+          className="text-xs text-zinc-600 file:mr-2 file:py-1 file:px-2.5 file:rounded-lg file:border file:border-zinc-200 file:bg-zinc-50 file:text-zinc-800 file:font-semibold"
         />
         <input
           value={hint}
           onChange={(e) => setHint(e.target.value)}
-          placeholder="Optional hint/barcode (e.g. coffee, rice, 500ml)"
-          className="px-3 py-2 rounded-xl border border-outline-variant bg-surface text-xs"
+          placeholder="Hint (e.g. rice, milk, dolo)"
+          className="px-3 py-1.5 rounded-lg border border-zinc-200 bg-zinc-50 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500"
         />
         <button
           type="submit"
           disabled={busy}
-          className="px-4 py-2 rounded-xl bg-primary-container hover:bg-primary text-on-primary text-xs font-bold disabled:opacity-60"
+          className="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold disabled:opacity-60"
         >
-          {busy ? 'Matching...' : 'Find Matching Local Items'}
+          {busy ? 'Matching...' : 'Match Product'}
         </button>
       </form>
 
-      {error && <p className="text-xs text-error font-medium">{error}</p>}
+      {error && <p className="text-xs text-rose-600 font-medium">{error}</p>}
 
       {result && (
-        <div className="space-y-3 pt-2 border-t border-outline-variant/60">
-          <p className="text-xs font-medium text-on-surface">{result.message}</p>
-          {result.uploadedImageUrl && (
-            <img
-              src={resolveMediaUrl(result.uploadedImageUrl)}
-              alt="Uploaded lookup reference"
-              className="w-20 h-20 object-cover rounded-lg border border-outline-variant"
-            />
-          )}
+        <div className="space-y-2.5 pt-2 border-t border-zinc-100">
+          <div className="flex items-center gap-3">
+            {result.uploadedImageUrl && (
+              <img
+                src={resolveMediaUrl(result.uploadedImageUrl)}
+                alt="Uploaded lookup reference"
+                className="w-12 h-12 object-cover rounded-lg border border-zinc-200 shrink-0"
+              />
+            )}
+            <p className="text-xs font-medium text-zinc-700">{result.message}</p>
+          </div>
           {result.candidates.length > 0 ? (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
               {result.candidates.map((cand) => (
                 <div
                   key={cand.id}
-                  className="p-3 rounded-xl border border-outline-variant bg-surface-container-low/50 flex items-center justify-between gap-2"
+                  className="p-2.5 rounded-lg border border-zinc-200 bg-zinc-50/70 flex items-center justify-between gap-2"
                 >
                   <div className="min-w-0">
-                    <span className="inline-block px-2 py-0.5 rounded-full bg-secondary-container text-primary-container text-[10px] font-bold mb-1">
+                    <span className="inline-block px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 text-[10px] font-bold mb-0.5">
                       {cand.confidenceLabel}
                     </span>
-                    <p className="font-semibold text-xs text-on-surface truncate">
+                    <p className="font-semibold text-xs text-zinc-900 truncate">
                       {cand.name} ({cand.variant})
                     </p>
-                    <p className="text-[11px] text-on-surface-variant truncate">
+                    <p className="text-[11px] text-zinc-500 truncate tabular-nums">
                       {cand.storeName} · ₹{cand.price}
                     </p>
                   </div>
@@ -347,9 +360,9 @@ export function ReverseSearchPanel({
                     type="button"
                     disabled={cand.isOutOfStock}
                     onClick={() => onAddToCart(cand.id)}
-                    className="px-3 py-1.5 rounded-lg bg-primary-container text-on-primary text-xs font-bold disabled:opacity-50"
+                    className="px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-[11px] font-bold disabled:opacity-40"
                   >
-                    + Add
+                    ADD
                   </button>
                 </div>
               ))}
@@ -360,9 +373,9 @@ export function ReverseSearchPanel({
               onClick={() =>
                 onFallbackToFindIt(result.extractedKeywords.join(' ') || hint.trim())
               }
-              className="px-3.5 py-2 rounded-xl bg-tertiary-container text-on-tertiary text-xs font-bold"
+              className="px-3 py-1.5 rounded-lg bg-zinc-900 text-white text-xs font-bold"
             >
-              Broadcast via Find It For Me →
+              Ask Local Shops via Find It For Me →
             </button>
           )}
         </div>
@@ -415,48 +428,52 @@ export function CallStoreModal({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-on-surface/45 backdrop-blur-sm p-4">
-      <div className="w-full max-w-md bg-surface-container-lowest border border-outline-variant rounded-2xl shadow-2xl overflow-hidden">
-        <div className="px-5 py-4 bg-surface-container-low border-b border-outline-variant flex items-center justify-between">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/50 backdrop-blur-sm p-4">
+      <div className="w-full max-w-md bg-white border border-zinc-200 rounded-xl shadow-2xl overflow-hidden">
+        <div className="px-4 py-3 bg-zinc-50 border-b border-zinc-200 flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <Phone className="w-4 h-4 text-primary-container" />
-            <h3 className="font-headline font-bold text-base text-on-surface">
+            <Phone className="w-4 h-4 text-emerald-600" />
+            <h3 className="font-headline font-bold text-sm text-zinc-950">
               Call {product.storeName}
             </h3>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="p-1 rounded-lg hover:bg-surface-container"
+            className="p-1 rounded-lg text-zinc-500 hover:bg-zinc-200/60"
             aria-label="Close call dialog"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        <div className="p-5 space-y-4">
+        <div className="p-4 space-y-3.5">
           {product.storePhone ? (
-            <div className="p-4 rounded-xl bg-secondary-container/60 border border-secondary-fixed-dim flex items-center justify-between gap-2">
+            <div className="p-3 rounded-xl bg-emerald-50/70 border border-emerald-200/80 flex items-center justify-between gap-2">
               <div>
-                <p className="text-[11px] font-semibold text-on-surface-variant">
+                <p className="text-[10px] font-semibold uppercase tracking-wide text-emerald-800">
                   Verified Store Phone
                 </p>
-                <p className="font-headline text-lg font-extrabold text-primary-container tabular-nums">
+                <p className="font-headline text-base font-extrabold text-zinc-950 tabular-nums">
                   {product.storePhone}
                 </p>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-1.5">
                 <button
                   type="button"
                   onClick={handleCopy}
-                  className="inline-flex items-center gap-1 px-3 py-2 rounded-lg border border-outline-variant bg-surface-container-lowest text-xs font-semibold"
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-zinc-200 bg-white text-xs font-semibold text-zinc-700"
                 >
-                  {copied ? <Check className="w-3.5 h-3.5 text-secondary-deep" /> : <Copy className="w-3.5 h-3.5" />}
+                  {copied ? (
+                    <Check className="w-3.5 h-3.5 text-emerald-600" />
+                  ) : (
+                    <Copy className="w-3.5 h-3.5" />
+                  )}
                   <span>{copied ? 'Copied' : 'Copy'}</span>
                 </button>
                 <a
                   href={`tel:${product.storePhone}`}
-                  className="inline-flex items-center gap-1 px-3 py-2 rounded-lg bg-primary-container text-on-primary text-xs font-bold"
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-bold"
                 >
                   <Phone className="w-3.5 h-3.5" />
                   <span>Dial</span>
@@ -464,25 +481,25 @@ export function CallStoreModal({
               </div>
             </div>
           ) : (
-            <p className="text-xs text-on-surface-variant">
-              This shop has not listed a public phone number. Use Callback Request or Find It For Me below.
+            <p className="text-xs text-zinc-500">
+              This shop has not listed a public phone number. Use Callback Request below.
             </p>
           )}
 
-          <form onSubmit={handleRequestCallback} className="space-y-3 pt-2 border-t border-outline-variant/50">
-            <label className="block text-xs font-semibold text-on-surface-variant">
-              Prefer the store to call you back?
+          <form onSubmit={handleRequestCallback} className="space-y-2.5 pt-2 border-t border-zinc-100">
+            <label className="block text-xs font-semibold text-zinc-700">
+              Request a callback from the shop
             </label>
             <textarea
               rows={2}
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
-              className="w-full px-3 py-2 rounded-xl border border-outline-variant bg-surface text-xs"
+              className="w-full px-3 py-2 rounded-lg border border-zinc-200 bg-zinc-50 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500"
             />
             <button
               type="submit"
               disabled={busy}
-              className="w-full py-2.5 rounded-xl bg-primary-container hover:bg-primary text-on-primary text-xs font-bold disabled:opacity-60"
+              className="w-full py-2 rounded-lg bg-zinc-950 hover:bg-zinc-800 text-white text-xs font-bold disabled:opacity-60"
             >
               {busy ? 'Sending...' : 'Request Store Callback'}
             </button>

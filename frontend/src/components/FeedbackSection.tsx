@@ -17,12 +17,14 @@ interface FeedbackSectionProps {
   role: UserRole;
   overview: FeedbackOverview | null;
   onUpdated: (next: FeedbackOverview) => void;
+  slim?: boolean;
 }
 
 export function FeedbackSection({
   role,
   overview,
   onUpdated,
+  slim = false,
 }: FeedbackSectionProps) {
   const [rating, setRating] = useState(5);
   const [category, setCategory] = useState<FeedbackCategory>(
@@ -55,17 +57,29 @@ export function FeedbackSection({
   }
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-      <div className="lg:col-span-5 bg-surface-container-lowest border border-outline-variant rounded-2xl p-6 shadow-sm">
+    <div className={`grid grid-cols-1 lg:grid-cols-12 ${slim ? 'gap-4' : 'gap-6'}`}>
+      <div
+        className={`lg:col-span-5 ${
+          slim
+            ? 'bg-white border border-zinc-200/90 rounded-xl p-4 shadow-sm'
+            : 'bg-surface-container-lowest border border-outline-variant rounded-2xl p-6 shadow-sm'
+        }`}
+      >
         <div className="flex items-center gap-2.5 mb-2">
-          <div className="w-9 h-9 rounded-xl bg-secondary-container text-primary-container flex items-center justify-center">
-            <MessageSquarePlus className="w-5 h-5" />
+          <div
+            className={`w-8 h-8 rounded-lg flex items-center justify-center ${
+              slim
+                ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                : 'w-9 h-9 rounded-xl bg-secondary-container text-primary-container'
+            }`}
+          >
+            <MessageSquarePlus className="w-4 h-4" />
           </div>
           <div>
-            <h3 className="font-headline font-bold text-lg text-on-surface">
+            <h3 className={`font-headline font-bold ${slim ? 'text-sm text-zinc-950' : 'text-lg text-on-surface'}`}>
               {role === 'retailer' ? 'Retailer Feedback Form' : 'Customer Feedback Form'}
             </h3>
-            <p className="text-xs text-on-surface-variant">
+            <p className={`text-xs ${slim ? 'text-zinc-500' : 'text-on-surface-variant'}`}>
               Rate your experience across Bangalore City &amp; Bengaluru Rural
             </p>
           </div>
@@ -148,37 +162,67 @@ export function FeedbackSection({
           <button
             type="submit"
             disabled={busy}
-            className="w-full py-3 rounded-xl bg-primary-container hover:bg-primary text-on-primary font-headline font-bold text-sm transition-colors disabled:opacity-60"
+            className={`w-full py-2.5 rounded-lg font-headline font-bold text-xs sm:text-sm transition-colors disabled:opacity-60 ${
+              slim
+                ? 'bg-emerald-600 hover:bg-emerald-700 text-white'
+                : 'bg-primary-container hover:bg-primary text-on-primary rounded-xl py-3'
+            }`}
           >
             {busy ? 'Submitting...' : 'Submit Feedback'}
           </button>
         </form>
       </div>
 
-      <div className="lg:col-span-7 space-y-4">
-        <div className="grid grid-cols-2 gap-4">
-          <div className="bg-surface-container-lowest border border-outline-variant rounded-2xl p-5 shadow-sm">
-            <p className="text-xs font-semibold text-on-surface-variant">
+      <div className="lg:col-span-7 space-y-3.5">
+        <div className="grid grid-cols-2 gap-3">
+          <div
+            className={
+              slim
+                ? 'bg-white border border-zinc-200/90 rounded-xl p-4 shadow-sm'
+                : 'bg-surface-container-lowest border border-outline-variant rounded-2xl p-5 shadow-sm'
+            }
+          >
+            <p className={`text-xs font-semibold ${slim ? 'text-zinc-500' : 'text-on-surface-variant'}`}>
               Platform Rating
             </p>
             <div className="mt-1 flex items-center gap-2">
-              <span className="font-headline text-3xl font-extrabold text-primary-container tabular-nums">
+              <span
+                className={`font-headline text-2xl sm:text-3xl font-extrabold tabular-nums ${
+                  slim ? 'text-zinc-950' : 'text-primary-container'
+                }`}
+              >
                 {overview ? overview.averageRating.toFixed(1) : '5.0'}
               </span>
               <Star className="w-5 h-5 fill-amber text-amber" />
             </div>
           </div>
-          <div className="bg-surface-container-lowest border border-outline-variant rounded-2xl p-5 shadow-sm">
-            <p className="text-xs font-semibold text-on-surface-variant">
+          <div
+            className={
+              slim
+                ? 'bg-white border border-zinc-200/90 rounded-xl p-4 shadow-sm'
+                : 'bg-surface-container-lowest border border-outline-variant rounded-2xl p-5 shadow-sm'
+            }
+          >
+            <p className={`text-xs font-semibold ${slim ? 'text-zinc-500' : 'text-on-surface-variant'}`}>
               Verified Reviews
             </p>
-            <p className="mt-1 font-headline text-3xl font-extrabold text-on-surface tabular-nums">
+            <p
+              className={`mt-1 font-headline text-2xl sm:text-3xl font-extrabold tabular-nums ${
+                slim ? 'text-zinc-950' : 'text-on-surface'
+              }`}
+            >
               {overview?.totalCount ?? 0}
             </p>
           </div>
         </div>
 
-        <div className="bg-surface-container-lowest border border-outline-variant rounded-2xl p-6 shadow-sm">
+        <div
+          className={
+            slim
+              ? 'bg-white border border-zinc-200/90 rounded-xl p-4 shadow-sm'
+              : 'bg-surface-container-lowest border border-outline-variant rounded-2xl p-6 shadow-sm'
+          }
+        >
           <h4 className="font-headline font-bold text-base text-on-surface mb-4">
             Community Pulse (Customers &amp; Shop Owners)
           </h4>

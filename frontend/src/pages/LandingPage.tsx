@@ -129,8 +129,8 @@ export function LandingPage({
                 <div className="w-12 h-12 rounded-xl bg-secondary-container text-on-secondary-fixed-variant flex items-center justify-center">
                   <ShoppingBasket className="w-6 h-6" />
                 </div>
-                <span className="px-3 py-1 rounded-full bg-surface-container-low border border-outline-variant text-xs font-semibold text-on-surface-variant">
-                  For Shoppers
+                <span className="px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-xs font-semibold text-emerald-700">
+                  Slim Quick-Commerce UI
                 </span>
               </div>
               <h2 className="font-headline text-2xl font-bold text-on-surface mb-2">

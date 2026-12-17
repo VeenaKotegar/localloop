@@ -133,11 +133,27 @@ export function ChatbotWidget({ user }: ChatbotWidgetProps) {
     void sendQuery(input);
   }
 
+  const isCustomer = user?.role === 'customer';
+
   return (
-    <div className="fixed bottom-5 right-5 z-50 flex flex-col items-end">
+    <div
+      className={`fixed right-4 sm:right-5 z-40 flex flex-col items-end ${
+        isCustomer ? 'bottom-16 sm:bottom-5' : 'bottom-5'
+      }`}
+    >
       {open && (
-        <div className="mb-3 w-[calc(100vw-2.5rem)] sm:w-96 h-[30rem] bg-surface-container-lowest border border-outline-variant rounded-2xl shadow-2xl flex flex-col overflow-hidden">
-          <div className="px-4 py-3 bg-primary-container text-on-primary flex items-center justify-between">
+        <div
+          className={`mb-3 w-[calc(100vw-2rem)] sm:w-96 h-[28rem] rounded-2xl shadow-2xl flex flex-col overflow-hidden ${
+            isCustomer
+              ? 'bg-white border border-zinc-200'
+              : 'bg-surface-container-lowest border border-outline-variant'
+          }`}
+        >
+          <div
+            className={`px-4 py-3 text-white flex items-center justify-between ${
+              isCustomer ? 'bg-zinc-950' : 'bg-primary-container text-on-primary'
+            }`}
+          >
             <div className="flex items-center gap-2.5">
               <div className="w-8 h-8 rounded-lg bg-on-primary/15 flex items-center justify-center">
                 <Bot className="w-4 h-4" />
@@ -278,9 +294,13 @@ export function ChatbotWidget({ user }: ChatbotWidgetProps) {
       <button
         type="button"
         onClick={() => setOpen((prev) => !prev)}
-        className="inline-flex items-center gap-2 px-4 py-3 rounded-full bg-primary-container hover:bg-primary text-on-primary font-headline font-bold text-sm shadow-lg hover:shadow-xl transition-all"
+        className={`inline-flex items-center gap-2 px-3.5 py-2.5 rounded-full font-headline font-bold text-xs sm:text-sm shadow-lg hover:shadow-xl transition-all ${
+          isCustomer
+            ? 'bg-zinc-950 hover:bg-zinc-800 text-white border border-zinc-800'
+            : 'bg-primary-container hover:bg-primary text-on-primary'
+        }`}
       >
-        <MessageCircle className="w-5 h-5" />
+        <MessageCircle className={`w-4 h-4 ${isCustomer ? 'text-emerald-400' : ''}`} />
         <span>{open ? 'Hide Assistant' : 'Ask LOCALLOOP'}</span>
       </button>
     </div>
